@@ -63,6 +63,7 @@
     var laneInfo = [];
     var routeLabels = [];
     var routeNodes = {};     // nodeId -> {mesh, label, pos}
+    var zoomFocus = new THREE.Vector3(); // 滚轮缩放的中心点（概览/路线/节点）
     var routeEdges = [];
     var lodTimer = null;
     var hoverProduct = null;
@@ -520,6 +521,7 @@
       var cx = anchor.x - 1.4 + shift;
       var to = new THREE.Vector3(cx, 18, anchor.z + dist);
       var toT = new THREE.Vector3(cx, 1.5, anchor.z - 0.8);
+      zoomFocus.copy(toT);
       fly(to, toT, dur || 1100);
     }
     function frameRoute(dur) {
@@ -531,6 +533,7 @@
       });
       var c = box.getCenter(new THREE.Vector3());
       var size = box.getSize(new THREE.Vector3());
+      zoomFocus.copy(c);
       var fov = (cam.fov || 42) * Math.PI / 180;
       var span = Math.max(size.x, size.y, size.z * 0.85, 12);
       var dist = (span / (2 * Math.tan(fov / 2))) * 1.35 + 6;
@@ -753,8 +756,10 @@
           ring.rotation.x = Math.PI / 2;
           ring.position.set(x, 0.14, z);
           RT.add(ring);
-          var lb = label(nodeLabel(id), node.nodeType === 'product' ? '#efc684' : '#cfe0e6', [1.9, 0.45, 1]);
-          lb.position.set(x, 2.35, z);
+          var lb = label(nodeLabel(id), node.nodeType === 'product' ? '#efc684' : '#dcebf2', [3.0, 0.78, 1]);
+          lb.position.set(x, 3.5, z);
+          if (lb.material) { lb.material.depthTest = false; lb.material.depthWrite = false; }
+          lb.renderOrder = 12;
           RT.add(lb);
           routeLabels.push({ sprite: lb, id: id });
           var proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
@@ -882,6 +887,7 @@
 
     function selectNode(nodeId) {
       if (!nodeId || !D.getNode(nodeId)) return;
+      if (state.nodeId === nodeId) { closeNode(); return; }
       var pid = nodeId.indexOf('n_p_') === 0 ? nodeId.slice(2) : null;
       if (!pid) {
         toast('该节点是物料/馏分/调合节点，没有工艺说明卡；点击工艺节点查看。');
@@ -893,6 +899,7 @@
       var rn = routeNodes[nodeId];
       if (rn) {
         var wp = rn.pos.clone().add(anchor);
+        zoomFocus.copy(wp);
         fly(new THREE.Vector3(wp.x + 3.2, wp.y + 3.4, wp.z + 4.4), wp, 850);
       }
       var pr = processInfo(pid);
@@ -903,7 +910,9 @@
       state.nodeId = null;
       persist();
       paintSelection(); render();
-      frameRoute(800);
+      setHover(null);
+      applyLabels();
+      frameRoute(700);
     }
 
     function setVisible(v) {
@@ -1001,6 +1010,7 @@
       } else {
         var nh = ray.intersectObjects(nodePickables, false)[0];
         if (nh) selectNode(nh.object.userData.nodeId);
+        else if (state.nodeId) closeNode();
       }
     }
     function onPointerMove(e) {
@@ -1031,11 +1041,25 @@
       if (!visible) return;
       if (ctx.interrupt) ctx.interrupt();
     }
+    /* 滚轮缩放：沿当前视线推拉相机，聚焦点随概览/路线/节点切换。 */
+    function onWheelZoom(e) {
+      if (!visible) return;
+      if (e.target.closest && e.target.closest('.pl5')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (ctx.interrupt) ctx.interrupt();
+      var d = camera.position.clone().sub(zoomFocus);
+      var len = d.length();
+      if (!len) return;
+      var k = Math.exp((e.deltaY > 0 ? 1 : -1) * 0.16);
+      var next = Math.max(4, Math.min(220, len * k));
+      camera.position.copy(zoomFocus).add(d.multiplyScalar(next / len));
+    }
     stage.viewport.addEventListener('pointerup', onPointerUp);
     stage.viewport.addEventListener('pointermove', onPointerMove);
     stage.viewport.addEventListener('pointerleave', onPointerLeave);
     stage.viewport.addEventListener('pointerdown', onUserInput, true);
-    stage.viewport.addEventListener('wheel', onUserInput, { passive: true, capture: true });
+    stage.viewport.addEventListener('wheel', onWheelZoom, { passive: false, capture: true });
 
     /* ---------- 标签 LOD ---------- */
     function applyLabels() {
