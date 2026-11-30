@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石油产品谱系 · 交互原型</title>
+<link rel="stylesheet" href="../../assets/site/tokens.css">
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<div class="pl-app">
+  <header class="pl-top">
+    <div class="pl-brand">
+      <span class="pl-brand__mark" aria-hidden="true"></span>
+      <div>
+        <h1>石油产品谱系</h1>
+        <p>从炼化装置到终端材料 · 典型工艺路线教学示意</p>
+      </div>
+    </div>
+
+    <nav class="pl-cats" id="catChips" aria-label="产品类别筛选">
+      <button type="button" class="is-on" data-cat="all">全部产品</button>
+      <button type="button" data-cat="refining_product">燃料产品</button>
+      <button type="button" data-cat="specialty_oil_byproduct">特种油品及副产品</button>
+      <button type="button" data-cat="petrochemical_feedstock">石化原料</button>
+      <button type="button" data-cat="chemical_intermediate">化工中间体</button>
+      <button type="button" data-cat="downstream_material">下游化工材料</button>
+    </nav>
+
+    <div class="pl-links">
+      <a href="../../sandbox.html#stage=3">← 返回炼化环节</a>
+      <a href="../../sandbox.html#stage=0">返回总览</a>
+    </div>
+  </header>
+
+  <div class="pl-disclaimer">
+    <span class="pl-disclaimer__tag">教学结构</span>
+    谱系枢纽与分类连线是知识可视化，<b>不是实体管道</b>；真实设备与知识节点在图中分别标注。
+    <span class="pl-disclaimer__right">典型工艺路线示意 · 数据来自阶段 1 正式数据</span>
+  </div>
+
+  <main class="pl-main">
+    <section class="pl-scene" aria-label="产品谱系场景">
+      <div class="pl-scene__head">
+        <div class="pl-viewtabs" role="tablist" aria-label="视图">
+          <button type="button" class="is-on" data-view="overview" role="tab">谱系全景</button>
+          <button type="button" data-view="route" role="tab">典型路线</button>
+          <button type="button" data-view="petro" role="tab">石化延伸</button>
+        </div>
+        <div class="pl-scene__hint" id="sceneHint">点击产品查看详情 · 点击装置查看真实设备</div>
+      </div>
+
+      <div class="pl-scene__body" id="sceneBody">
+        <noscript>需要启用 JavaScript 才能运行交互原型。</noscript>
+      </div>
+
+      <div class="pl-nodecard" id="nodeCard" hidden aria-live="polite"></div>
+      <div class="pl-toast" id="toast" hidden></div>
+    </section>
+
+    <aside class="pl-rail" aria-label="正式页面预留区域">
+      <div class="pl-rail__box">
+        <div class="pl-rail__kicker">正式页面预留</div>
+        <h2>章节树 / AI 助手区域</h2>
+        <p>正式沉浸式页面中，左侧为章节树、右侧为任务/AI 面板。本原型右侧固定预留 300px，产品详情使用左下抽屉，<b>不会覆盖该区域</b>。</p>
+        <ul>
+          <li>抽屉最大宽度：视口 − 380px</li>
+          <li>路线节点卡片限制在场景内</li>
+          <li>1366 / 1440 / 1920 三档验证</li>
+        </ul>
+      </div>
+      <div class="pl-rail__box pl-rail__box--legend">
+        <div class="pl-rail__kicker">图例</div>
+        <ul class="pl-legend">
+          <li><i class="lg lg--real"></i>真实设备（有模型）</li>
+          <li><i class="lg lg--process"></i>工艺节点</li>
+          <li><i class="lg lg--material"></i>物料 / 馏分 / 中间体</li>
+          <li><i class="lg lg--blend"></i>调合节点</li>
+          <li><i class="lg lg--product"></i>产品节点</li>
+          <li><i class="lg lg--alt"></i>替代路线（虚线）</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <div class="pl-drawer" id="productDrawer" hidden aria-label="产品详情"></div>
+</div>
+
+<!-- 阶段 1 正式数据（只读复用，不复制） -->
+<script src="../../product-lineage/data/sources.js"></script>
+<script src="../../product-lineage/data/products.js"></script>
+<script src="../../product-lineage/data/processes.js"></script>
+<script src="../../product-lineage/data/facts.js"></script>
+<script src="../../product-lineage/data/graph.js"></script>
+<script src="../../product-lineage/data/routes.js"></script>
+<script src="../../product-lineage/data/devices.js"></script>
+<script src="../../product-lineage/data/validate.js"></script>
+<script src="../../product-lineage/data/index.js"></script>
+<script src="prototype.js"></script>
+</body>
+</html>

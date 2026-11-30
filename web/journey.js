@@ -222,9 +222,12 @@ var voiceBtn = document.getElementById('tour-voice');
       next: 'tour_summary', exit: '退出到自由探索',
       objectIds: ['fuel_dispenser', 'plastic_bottle', 'asphalt_slab'],
       async enter() {
+        /* 导览要沿用旧挑战动作 select(idx)，因此请求 L5 以挑战模式进入。 */
+        global.__l5PendingMode = 'challenge';
         await enterLevelAnd(4, function () {
-          if (global.__l5 && global.__l5.select) global.__l5.select(0); else if (global.__l5 && global.__l5.toggle) global.__l5.toggle(0);
+          if (global.__l5 && global.__l5.select) global.__l5.select(0, { source: 'route' }); else if (global.__l5 && global.__l5.toggle) global.__l5.toggle(0, { source: 'route' });
         });
+        if (global.__l5PendingMode === 'challenge') global.__l5PendingMode = null;
       }
     },
     {
