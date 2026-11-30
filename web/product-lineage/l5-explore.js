@@ -158,6 +158,17 @@
       group.add(line);
       return line;
     }
+    var ARROW_GEO = null;
+    function addArrow(group, from, to, color) {
+      if (!ARROW_GEO) ARROW_GEO = new THREE.ConeGeometry(0.13, 0.4, 10);
+      var dir = new THREE.Vector3().subVectors(to, from);
+      if (dir.lengthSq() < 1e-6) return null;
+      var m = new THREE.Mesh(ARROW_GEO, new THREE.MeshBasicMaterial({ color: color, toneMapped: false }));
+      m.position.copy(from).lerp(to, 0.6);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      group.add(m);
+      return m;
+    }
     function nodePoint(nodeId) {
       return routeNodes[nodeId] ? routeNodes[nodeId].pos : new THREE.Vector3();
     }
@@ -352,7 +363,7 @@
               (quiz.answered ? ' disabled' : '') + '><i>' + String.fromCharCode(65 + i) + '</i>' + esc(o) + '</button>';
           }).join('') + '</div>';
         if (quiz.answered) {
-          body += '<div class="pl5-quiz__why"><b>解释</b><p>' + esc(q.why) + '</p></div>' +
+          body += '<div class="pl5-quiz__why"><b class="pl5-quiz__ans">正确答案：' + String.fromCharCode(65 + q.a) + '</b><p class="pl5-quiz__whylabel">解释：</p><p>' + esc(q.why) + '</p></div>' +
             '<button type="button" class="pl5-btn pl5-quiz__next" data-act="quiz-next">' +
             (quiz.i + 1 < total ? '下一题 →' : '看结果') + '</button>';
         }
@@ -412,8 +423,6 @@
       var defLines = textsOf('definition');
       var charLines = textsOf('characteristics');
       var useLines = textsOf('use');
-      var statusText = p.reviewStatus !== 'source_verified' ? '待核验' : (draftCount ? '部分待核验' : '来源已核验');
-      var statusCls = p.reviewStatus === 'source_verified' && !draftCount ? 'is-ok' : '';
       var srcMap = {};
       verifiedFacts.forEach(function (f) { (f.sourceRefs || []).forEach(function (sid) { if (!srcMap[sid]) srcMap[sid] = D.getSource(sid); }); });
       var sources = Object.keys(srcMap).map(function (k) { return srcMap[k]; }).filter(Boolean);
@@ -431,7 +440,6 @@
       drawerEl.innerHTML = '<div class="pl5-drawer__head">' +
         '<div><span class="pl5-eyebrow">' + esc(catLabel(p.category)) + ' · ' + esc(TIER[p.tier] || p.tier) + '</span><b>' + esc(p.name) + '</b></div>' +
         '<div class="pl5-drawer__headbtns"><button type="button" class="pl5-x" data-act="close-drawer" aria-label="收起">×</button></div></div>' +
-        '<div class="pl5-badges"><span>' + esc(p.nameEn || '') + '</span><span class="' + statusCls + '">' + esc(statusText) + '</span></div>' +
         (defLines.length
           ? '<p class="pl5-def">' + defLines.map(esc).join(' ') + '</p>'
           : '<p class="pl5-def pl5-muted">该产品的简介尚未完成来源核验，暂不展示。</p>') +
@@ -454,7 +462,7 @@
       if (!nodeEl) return;
       var pid = state.nodeId ? state.nodeId.replace(/^n_/, '') : '';
       var pr = state.nodeId ? processInfo(pid) : null;
-      if (!pr) { nodeEl.hidden = true; nodeEl.innerHTML = ''; return; }
+      if (!pr) { nodeEl.hidden = true; nodeEl.innerHTML = ''; if (ui) ui.classList.remove('is-node'); return; }
       var node = D.getNode(state.nodeId);
       var facts = D.factsFor('process', pr.processId).filter(function (f) { return f.reviewStatus === 'source_verified'; }).slice(0, 3);
       var srcMap = {};
@@ -464,6 +472,7 @@
       var outs = (node && node.outputs) || (pr.outputs || []);
       var m = D.getDeviceMapping(pr.processId);
       nodeEl.hidden = false;
+      if (ui) ui.classList.add('is-node');
       nodeEl.innerHTML = '<div class="pl5-node__head"><div><span class="pl5-eyebrow">工艺节点</span><b>' + esc(pr.name) + '</b></div><button type="button" class="pl5-x" data-act="close-node" aria-label="关闭">×</button></div>' +
         '<p class="pl5-def">' + esc(pr.description || '') + '</p>' +
         '<div class="pl5-io"><div><span>输入</span><b>' + (ins.length ? ins.map(nodeLabel).join('、') : '—') + '</b></div><div><span>输出</span><b>' + (outs.length ? outs.map(nodeLabel).join('、') : '—') + '</b></div></div>' +
@@ -522,8 +531,11 @@
       });
       var c = box.getCenter(new THREE.Vector3());
       var size = box.getSize(new THREE.Vector3());
-      var dist = Math.max(11, size.x * 0.42 + size.z * 0.55 + 6);
-      var to = new THREE.Vector3(c.x, c.y + Math.max(7, size.z * 0.45 + 5), c.z + dist);
+      var fov = (cam.fov || 42) * Math.PI / 180;
+      var span = Math.max(size.x, size.y, size.z * 0.85, 12);
+      var dist = (span / (2 * Math.tan(fov / 2))) * 1.35 + 6;
+      var dir = new THREE.Vector3(0.18, 0.72, 1).normalize();
+      var to = c.clone().add(dir.multiplyScalar(dist));
       fly(to, c, dur || 1000);
     }
 
@@ -763,6 +775,7 @@
         var color = e.relation === 'alternative' ? 0xd8a24a : e.relation === 'blend_component' ? 0xc2a6cf : e.relation === 'treatment' ? 0x8fb6ad : 0x4f7f92;
         var line = addLine(RT, a, b, color, dashed, 0.9);
         routeEdges.push(line);
+        addArrow(RT, a, b, color);
       });
 
       var title = label(r.name, '#efc684', [3.6, 0.65, 1]);
@@ -909,6 +922,9 @@
       ensureUI();
       ensureBuilt();
       setVisible(true);
+      /* 关卡包装器会在下一拍重显/隐藏本关分组，探索根节点需在之后再次确认可见。 */
+      setTimeout(function () { if (visible) root.visible = true; }, 0);
+      setTimeout(function () { if (visible) root.visible = true; }, 160);
       restore();
       render();
       if (state.view === 'route' && state.routeId) {
@@ -1040,11 +1056,7 @@
           if (!r.id) { r.sprite.visible = true; return; }
           var rn = routeNodes[r.id];
           if (!rn) return;
-          if (state.nodeId === r.id) { r.sprite.visible = true; return; }
-          var keep = rn.type === 'process' || rn.type === 'product';
-          if (!keep) { r.sprite.visible = false; return; }
-          var wp = rn.pos.clone().add(anchor);
-          r.sprite.visible = cam.distanceTo(wp) < 26;
+          r.sprite.visible = true;
         });
       }
     }

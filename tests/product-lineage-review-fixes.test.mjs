@@ -104,7 +104,9 @@ test('P1-04 产品详情只渲染已核验事实', () => {
   assert.match(EXPLORE, /reviewStatus === 'source_verified'/);
   assert.match(EXPLORE, /尚未完成来源核验，暂不展示/);
   assert.match(EXPLORE, /verifiedFacts/);
-  assert.match(EXPLORE, /部分待核验/);
+  /* 用户要求移除“来源已核验”等徽标：详情抽屉不再渲染状态标签。 */
+  assert.ok(!/pl5-badges/.test(EXPLORE), '详情抽屉不再渲染来源徽标');
+  assert.ok(!/部分待核验/.test(EXPLORE), '详情抽屉不再渲染核验状态文案');
   /* 不得再无条件读取产品级 definition/characteristics/uses */
   assert.ok(!/esc\(p\.definition\)/.test(EXPLORE), '不得直接渲染 p.definition');
   assert.ok(!/esc\(p\.characteristics\)/.test(EXPLORE), '不得直接渲染 p.characteristics');

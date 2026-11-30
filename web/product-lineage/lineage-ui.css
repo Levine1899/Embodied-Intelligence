@@ -505,3 +505,8 @@
   .pl5-index { width: 160px; }
   .pl5-legend { right: 176px; }
 }
+
+/* 节点卡与问答互斥；问答解释结构 */
+.pl5.is-node .pl5-quiz { display: none; }
+.pl5-quiz__ans { color: #f0c37a; display: block; margin-bottom: 6px; }
+.pl5-quiz__whylabel { color: #9fb2ba; font-size: 12px; margin: 4px 0 2px; }
