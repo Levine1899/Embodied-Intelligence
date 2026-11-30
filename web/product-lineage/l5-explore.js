@@ -258,6 +258,13 @@
       else if (act === 'quiz-answer') { answerQuiz(Number(b.getAttribute('data-opt'))); }
       else if (act === 'quiz-next') { nextQuiz(); }
       else if (act === 'quiz-retry') { resetQuiz(state.productId); renderQuiz(); }
+      else if (act === 'quiz-route') {
+        if (!state.productId) { toast('先选择一个产品'); return; }
+        var rs = D.routesForProduct(state.productId) || [];
+        if (!rs.length) { toast('该产品暂无已审核路线'); return; }
+        var primary = rs.filter(function (r) { return r.kind === 'primary'; })[0] || rs[0];
+        openRoute(primary.routeId);
+      }
     }
 
     function render() {
@@ -313,7 +320,9 @@
       var p = product(state.productId);
       var bank = quizBank();
       var head = '<div class="pl5-quiz__head"><b>产品问答</b><span>' +
-        (p ? esc(p.name) : '先选产品') + '</span></div>';
+        (p ? esc(p.name) : '先选产品') + '</span>' +
+        (p ? '<button type="button" class="pl5-quiz__route" data-act="quiz-route">查看工艺路线</button>' : '') +
+        '</div>';
       if (!p) {
         quizEl.innerHTML = head + '<div class="pl5-quiz__body"><p class="pl5-quiz__hint">点击场景中的产品球，选择产品后开始 2–5 道随堂问答。答题只影响本面板，不计入 M5。</p></div>';
         return;
