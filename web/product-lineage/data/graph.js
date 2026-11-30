@@ -39,6 +39,7 @@
     { nodeId: 'n_dewaxed_oil', label: '脱蜡油', nodeType: 'intermediate' },
     { nodeId: 'n_slack_wax', label: '含油蜡膏（slack wax）', nodeType: 'intermediate' },
     { nodeId: 'n_c3_fraction', label: 'C3 馏分', nodeType: 'intermediate' },
+    { nodeId: 'n_c4_fraction', label: 'C4 馏分（异丁烷/丁烯）', nodeType: 'intermediate' },
     { nodeId: 'n_propane', label: '丙烷', nodeType: 'intermediate' },
     { nodeId: 'n_eo', label: '环氧乙烷（EO）', nodeType: 'intermediate' },
     { nodeId: 'n_meg', label: '乙二醇（MEG）', nodeType: 'intermediate' },
@@ -128,8 +129,13 @@
     ['e_isom_feed', 'n_light_naphtha', 'n_p_isomerization', 'feed'],
     ['e_isom_out', 'n_p_isomerization', 'n_isomerate', 'produces'],
 
-    /* 烷基化 */
-    ['e_alk_feed', 'n_lpg', 'n_p_alkylation', 'feed'],
+    /* 炼厂气回收/气体分馏：FCC LPG → C3 馏分、C4 馏分 */
+    ['e_gr_feed', 'n_lpg', 'n_p_gas_recovery', 'feed'],
+    ['e_gr_c3', 'n_p_gas_recovery', 'n_c3_fraction', 'produces'],
+    ['e_gr_c4', 'n_p_gas_recovery', 'n_c4_fraction', 'produces'],
+
+    /* 烷基化：C4 馏分（异丁烷+丁烯） */
+    ['e_alk_feed_c4', 'n_c4_fraction', 'n_p_alkylation', 'feed'],
     ['e_alk_out', 'n_p_alkylation', 'n_alkylate', 'produces'],
 
     /* 延迟焦化 */

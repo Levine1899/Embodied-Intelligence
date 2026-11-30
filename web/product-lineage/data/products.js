@@ -168,7 +168,7 @@
       characteristics: ['非唯一石油来源；PDH 为专门增产路线', '需经 C3 分离提纯'],
       uses: ['聚丙烯、丙烯腈、丙烯酸、环氧丙烷等'],
       standardRefs: [],
-      routeIds: ['r_propylene_cracking', 'r_propylene_pdh', 'r_propylene_mto'],
+      routeIds: ['r_propylene_cracking', 'r_propylene_fcc', 'r_propylene_pdh', 'r_propylene_mto'],
       factIds: ['f_propylene_def', 'f_propylene_sources', 'f_propylene_pdh', 'f_propylene_use'],
       reviewStatus: 'source_verified'
     },

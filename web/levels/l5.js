@@ -162,6 +162,8 @@
   const back = ui.querySelector('#l5-back');
 
   const picked = new Set();
+  /* 最近一次点击的物品（含 oil 属性），供 Mission 判断“新增的是不是石油路线产品”。 */
+  let lastPick = null;
   let completed = false;
   /* challenge：知识挑战（旧语义）；explore：产品探索（只 inspect，不参与 M5）。
      入口默认由 enterDefault() 决定：普通导航=探索，Mission/导览=挑战。 */
@@ -277,6 +279,7 @@
     const wasPicked = picked.has(i);
     if (wasPicked) picked.delete(i);
     else picked.add(i);
+    lastPick = { index: i, id: it.id, name: it.name, oil: !!it.oil, picked: !wasPicked };
     paintItem(i, !wasPicked);
     refreshCount();
     emitProduct(wasPicked ? 'deselect_product' : 'select_product', it, picked.size + ' 件', source);
@@ -524,6 +527,7 @@
     getExploreState: function () { return explore ? explore.getState() : null; },
     isActive: function () { return window.__l5active === true && !!stage.isLevel(); },
     get state() { return { mode: mode, picked: Array.from(picked), completed: completed }; },
+    get lastPick() { return lastPick; },
     select: function (i, opts) { if (!picked.has(i)) toggle(i, opts); },
     reset: function () {
       picked.clear();

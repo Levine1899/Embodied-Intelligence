@@ -400,10 +400,21 @@
         }
         var picked = (global.__l5 && global.__l5.picked) || [];
         var before = Number(state.flags.pickedCount) || 0;
+        var lp = (global.__l5 && global.__l5.lastPick) || null;
         state.flags.pickedCount = picked.length;
-        /* 必须是新增选择，取消选中/无变化不能完成任务。 */
-        if (picked.length > before) {
-          state.flags.product = value;
+        /* 本次必须是“新增选择”，且新增的必须是石油路线产品；玻璃/棉花/水泥/食盐不算。 */
+        if (!lp || !lp.picked) {
+          state.lastHint = 'M5 需要你亲自新增一个产品选择；取消选中不算完成任务。';
+          save();
+          return;
+        }
+        if (!lp.oil) {
+          state.lastHint = '「' + lp.name + '」不是石油路线产品；请选择汽油、柴油、航空煤油等石油制品。';
+          save();
+          return;
+        }
+        if (picked.length > before && picked.indexOf(lp.index) >= 0) {
+          state.flags.product = lp.name;
           state.flags.products = picked.length;
           completeStep();
         } else {

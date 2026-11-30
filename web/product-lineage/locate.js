@@ -162,6 +162,29 @@
       returnEl = null;
     }
 
+    function recoverAfterFailure(code, detail) {
+      if (current) current = null;
+      if (global.__l4active) {
+        mountReturn();
+        toast((CODES[code] || code) + '；可点“返回产品谱系”回到探索');
+        return fail(code, detail);
+      }
+      /* L4 未成功进入：尝试恢复 L5 探索原状态（业务状态仍在 ProductLineageState）。 */
+      try {
+        global.__l5PendingMode = 'explore';
+        var tries = 0;
+        (function back() {
+          if (global.__l5active) { toast(CODES[code] || code); return; }
+          if (tries++ >= 3) { toast((CODES[code] || code) + '；请从顶部导航返回终端产品'); return; }
+          try { if (stage && stage.selectStage) stage.selectStage(4, true); } catch (e) {}
+          var h = stage && stage.levelHook ? stage.levelHook(4) : null;
+          if (h) { try { h(); } catch (e) {} }
+          global.setTimeout(back, 600);
+        })();
+      } catch (e) {}
+      return fail(code, detail);
+    }
+
     function locate(req) {
       var v = validate(req);
       if (!v.ok) { toast(v.message); return Promise.resolve(v); }
@@ -171,31 +194,31 @@
       saveReturn(req, v);
 
       return new Promise(function (resolve) {
-        if (!opts.onLeave) { resolve(fail('scene_not_ready', 'onLeave 未提供')); return; }
+        if (!opts.onLeave) { resolve(recoverAfterFailure('scene_not_ready', 'onLeave 未提供')); return; }
         toast('正在前往 04 炼化定位 ' + (v.mapping.deviceLabel || v.mapping.deviceId) + '…');
         opts.onLeave();
         waitUntil(function () { return global.__l5active !== true; }, timeouts.exitL5 || 5000, token).then(function (left) {
-          if (!left) return resolve(token.cancelled ? fail('locate_cancelled') : fail('scene_not_ready', 'L5 未退出'));
-          if (!stage || !stage.selectStage) return resolve(fail('scene_not_ready', 'selectStage 不存在'));
+          if (!left) return resolve(token.cancelled ? fail('locate_cancelled') : recoverAfterFailure('scene_not_ready', 'L5 未退出'));
+          if (!stage || !stage.selectStage) return resolve(recoverAfterFailure('scene_not_ready', 'selectStage 不存在'));
           /* 等退场过渡真正结束，再切 L4；否则 selectStage/hook 会落在过渡中而静默失效。 */
           waitUntil(function () {
             return !(stage.isLevel && stage.isLevel()) && !global.__l4active;
           }, 6000, token).then(function (settled) {
-            if (!settled) return resolve(token.cancelled ? fail('locate_cancelled') : fail('scene_not_ready', '场景过渡未完成'));
+            if (!settled) return resolve(token.cancelled ? fail('locate_cancelled') : recoverAfterFailure('scene_not_ready', '场景过渡未完成'));
             var tries = 0;
             function entered() {
               waitUntil(function () {
                 var l4 = global.__l4;
                 return !!(l4 && l4.loaded && l4.hotspotPoint && l4.hotspotPoint(v.mapping.l4Hotspot));
               }, timeouts.model || 12000, token).then(function (ready) {
-                if (!ready) return resolve(token.cancelled ? fail('locate_cancelled') : fail('model_unavailable', v.mapping.modelPath));
+                if (!ready) return resolve(token.cancelled ? fail('locate_cancelled') : recoverAfterFailure('model_unavailable', v.mapping.modelPath));
                 var l4 = global.__l4;
-                if (!l4 || !l4.selectHotspot) return resolve(fail('locate_failed', 'selectHotspot 不存在'));
-                try { l4.selectHotspot(v.mapping.l4Hotspot); } catch (e) { return resolve(fail('locate_failed', e && e.message)); }
+                if (!l4 || !l4.selectHotspot) return resolve(recoverAfterFailure('locate_failed', 'selectHotspot 不存在'));
+                try { l4.selectHotspot(v.mapping.l4Hotspot); } catch (e) { return resolve(recoverAfterFailure('locate_failed', e && e.message)); }
                 waitUntil(function () {
                   return l4.selectedHotspot === undefined ? !!(l4.hotspotPoint && l4.hotspotPoint(v.mapping.l4Hotspot)) : l4.selectedHotspot === v.mapping.l4Hotspot;
                 }, timeouts.verify || 1500, token).then(function (verified) {
-                  if (!verified) return resolve(token.cancelled ? fail('locate_cancelled') : fail('locate_failed', '热点未选中'));
+                  if (!verified) return resolve(token.cancelled ? fail('locate_cancelled') : recoverAfterFailure('locate_failed', '热点未选中'));
                   var focusP = (l4 && typeof l4.focusHotspot === 'function')
                     ? l4.focusHotspot(v.mapping.l4Hotspot)
                     : Promise.resolve(false);
@@ -210,7 +233,7 @@
             }
             function enterTry() {
               if (global.__l4active) return entered();
-              if (tries++ >= 3) return resolve(token.cancelled ? fail('locate_cancelled') : fail('scene_not_ready', 'L4 未就绪'));
+              if (tries++ >= 3) return resolve(token.cancelled ? fail('locate_cancelled') : recoverAfterFailure('scene_not_ready', 'L4 未就绪'));
               try { stage.selectStage(3, true); } catch (e) {}
               var h = stage.levelHook ? stage.levelHook(3) : null;
               if (h) { try { h(); } catch (e) {} }
@@ -274,9 +297,18 @@
             if (global.__l5.getMode && global.__l5.getMode() !== 'explore' && global.__l5.enterExplore) global.__l5.enterExplore();
           } catch (e) {}
         }
+        if (ok) clearReturn();
+        else mountReturn();
         return ok ? { ok: true } : fail('scene_not_ready', 'L5 未恢复');
       });
       return returning;
+    }
+
+    /* L4 普通退出（非“返回产品谱系”触发）时清掉旧返回上下文，避免下次进入出现陈旧按钮。 */
+    function notifyL4Exit() {
+      if (returning) return;
+      clearReturn();
+      if (current) current = null;
     }
 
     return {
@@ -287,6 +319,7 @@
       mountReturn: mountReturn,
       unmountReturn: unmountReturn,
       returnToLineage: returnToLineage,
+      notifyL4Exit: notifyL4Exit,
       hasReturn: function () { return !!returnCtx; },
       clearReturn: clearReturn,
       getReturn: function () { return returnCtx ? JSON.parse(JSON.stringify(returnCtx)) : null; }

@@ -63,11 +63,11 @@ test('数据校验通过（DAG/来源/事实/路线/设备）', () => {
 test('首期范围数量正确', () => {
   assert.equal(data.ProductLineageProducts.all.length, 14);
   assert.equal(data.ProductLineageSources.all.length, 23);
-  assert.equal(data.ProductLineageProcesses.all.length, 29);
-  assert.equal(data.ProductLineageRoutes.all.length, 20);
-  assert.equal(data.ProductLineageGraph.nodes.length, 73);
-  assert.equal(data.ProductLineageGraph.edges.length, 87);
-  assert.equal(data.ProductLineageDevices.all.length, 29);
+  assert.equal(data.ProductLineageProcesses.all.length, 30);
+  assert.equal(data.ProductLineageRoutes.all.length, 21);
+  assert.equal(data.ProductLineageGraph.nodes.length, 75);
+  assert.equal(data.ProductLineageGraph.edges.length, 90);
+  assert.equal(data.ProductLineageDevices.all.length, 30);
 });
 
 test('A/B/C 三类产品齐全且层级不混', () => {

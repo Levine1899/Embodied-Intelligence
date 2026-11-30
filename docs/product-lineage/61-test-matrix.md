@@ -75,3 +75,9 @@ node scienceagent\tools\validate-product-lineage.mjs
 - 定位截图：`docs/product-lineage/30-screenshots/pl5-route-node-restored-1366x768.png`
 - 探索截图：`docs/product-lineage/30-screenshots/pl5-explore-1366x768.png`
 - 审计过程截图：`tmp-audit-l4.png`（L4 定位后，工作区临时文件）
+
+---
+
+## 5. 阶段 7 复审修复（2026-11-30）
+
+外部审查 P1-01..04、P2-01/02 已修复；新增 product-lineage-review-fixes.test.mjs。测试矩阵更新为：产品谱系 **38/38 通过**；全量 73 例 69 pass / 4 fail（auth 环境依赖，既有）。仍 **NOT RUN**：M5 浏览器端到端（含“选玻璃不得完成”反例）、L1–L3 冒烟、定位失败注入 E2E、1440/1920 视觉复核；对应 CI 见 .github/workflows/product-lineage.yml。

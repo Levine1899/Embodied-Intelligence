@@ -142,3 +142,33 @@
 3. 航煤两条路线（加氢精制/加氢裂化）的适用条件。
 4. `polyethylene`、`polypropylene`、`lube_base_oil`、`paraffin_wax`、`ethylene` 的 draft 事实。
 5. 装置示意与真实工业设备的边界表述（不得称为真实模型）。
+
+---
+
+## 12. 阶段 7 复审修复（2026-11-30，基于 eb9a8cc 外部审查）
+
+外部静态审查提出 4 个 P1 与 3 个 P2；本阶段已全部修复并补测试。
+
+### 已关闭
+- P1-01 M5 误完成：levels/l5.js 记录 lastPick（含 oil、picked）；mission.js 只接受“本次新增且 oil:true”的石油路线产品，玻璃/棉花/水泥/食盐无法完成 M5；保留 ai/route 来源拒绝与 challenge 守卫。
+- P1-02 烷基化进料：新增 p_gas_recovery 与 n_c4_fraction；p_alkylation.inputs=['n_c4_fraction']，删除整股 LPG 直连；汽油 b_alkylate 改走 e_gr_feed→e_gr_c4→e_alk_feed_c4。
+- P1-03 FCC 丙烯：新增 r_propylene_fcc（primary，FCC→LPG→气体回收→C3 馏分→丙烯），加入 propylene.routeIds。
+- P1-04 审核状态准入：renderDrawer() 仅渲染 source_verified 的 definition/characteristics/use；draft 字段不展示并标“部分待核验/待核验”。
+- P2-01 返回上下文：locate.js 新增 notifyL4Exit()/clearReturn()；L4 普通退出清理返回入口；返回成功后清 sessionStorage。
+- P2-02 失败回退：新增 recoverAfterFailure()，9 条失败路径按“L4 已进入则挂返回入口，否则恢复 L5”处理。
+- P2-03 验收一致性：本文件 §12–13 与 61/63 已更新。
+
+### 测试
+- node tools/validate-product-lineage.mjs：通过（来源 23 · 产品 14 · 工艺 30 · 事实 87 · 节点 75 · 边 90 · 路线 21）。
+- node --test tests/product-lineage-*.test.mjs：38/38 通过（新增 product-lineage-review-fixes.test.mjs 5 例）。
+- 全量 node --test（73 例）：69 pass / 4 fail，失败均为 auth-*（环境依赖，既有问题；未在父提交重跑证明）。
+- CI：.github/workflows/product-lineage.yml（Node 22，validator + 5 个产品谱系测试文件）。
+
+### 仍未执行
+- M5 浏览器端到端（选中石油产品完成、玻璃等不能完成）——仅有静态/单元断言，标记 NOT RUN。
+- L1–L3 冒烟、定位失败注入浏览器用例、1440/1920 视觉复核。
+
+## 13. 当前版本号
+
+- web/sandbox.html：levels/l4.js?v=v70、levels/l5.js?v=v33、mission.js?v=17
+- 产品谱系：data products/processes/facts/graph/routes ?v=2、locate.js?v=7、l5-explore.js?v=24、lineage-ui.css?v=10

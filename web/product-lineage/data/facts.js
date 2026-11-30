@@ -365,8 +365,13 @@
       sourceRefs: ['src_psu_isomerization'], locator: 'PSU FSC432 Isomerization 正文', reviewStatus: 'source_verified'
     },
     {
+      factId: 'f_gas_recovery_role', subjectType: 'process', subjectId: 'p_gas_recovery', factType: 'definition',
+      factText: 'FCC 等装置副产 LPG 经气体回收与分馏，分离为 C3 馏分与 C4 馏分；C3 去丙烯/丙烷分离，C4（异丁烷与丁烯）去烷基化或醚化。',
+      sourceRefs: ['src_eia_refining'], locator: 'EIA《Refining crude oil》conversion 段（FCC 副产轻质气体）；具体分馏流程待补充专门来源', reviewStatus: 'draft'
+    },
+    {
       factId: 'f_alkyl_role', subjectType: 'process', subjectId: 'p_alkylation', factType: 'route',
-      factText: '烷基化利用裂化气体中的异丁烷与丁烯反应生成高辛烷值烷基化油。',
+      factText: '烷基化利用 C4 馏分中的异丁烷与丁烯反应生成高辛烷值烷基化油；整股 LPG 不能直接作为烷基化进料。',
       sourceRefs: ['src_eia_refining'], locator: 'EIA《Refining crude oil》conversion 段（alkylation）', reviewStatus: 'source_verified'
     },
     {

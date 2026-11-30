@@ -157,3 +157,16 @@ node --test tests/product-lineage-data.test.mjs tests/product-lineage-state.test
 
 - `sandbox.html`：`levels/l4.js?v=v66`、`product-lineage/locate.js?v=6`
 - `scienceagent/web/product-lineage/l5-explore.js?v=20`、`lineage-ui.css?v=7`、`levels/l5.js?v=v32`
+
+---
+
+## 8. 阶段 7 复审修复（2026-11-30）
+
+外部审查的 4 个 P1（M5 非石油产品误完成、烷基化 LPG 直连、FCC 丙烯缺路线、draft 字段无条件展示）与 2 个 P2（定位返回上下文、定位失败回退）均已在代码与数据层修复；P2-03 文档一致性问题由本节及 64-release-verification.md §12–13 更新。
+
+- 产品谱系测试：38/38 通过（含新增 5 例复审反例/门控测试）。
+- 数据校验：通过（工艺 30、事实 87、节点 75、边 90、路线 21）。
+- 全量测试：73 例，69 pass / 4 fail（4 个 auth-* 为环境依赖既有失败）。
+- 仍未执行：M5 浏览器端到端、L1–L3 冒烟、定位失败注入 E2E、1440/1920 视觉复核。
+- CI：.github/workflows/product-lineage.yml 已加入。
+- 当前版本：l4?v=v70、l5?v=v33、mission?v=17、locate?v=7、l5-explore?v=24、lineage-ui?v=10、data?v=2。

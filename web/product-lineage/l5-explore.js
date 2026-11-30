@@ -403,9 +403,19 @@
         return;
       }
       var routes = D.routesForProduct(p.productId);
-      var facts = D.factsFor('product', p.productId).filter(function (f) { return f.reviewStatus === 'source_verified'; }).slice(0, 5);
+      var allFacts = D.factsFor('product', p.productId);
+      var verifiedFacts = allFacts.filter(function (f) { return f.reviewStatus === 'source_verified'; });
+      var draftCount = allFacts.length - verifiedFacts.length;
+      function textsOf(type) {
+        return verifiedFacts.filter(function (f) { return f.factType === type; }).map(function (f) { return f.factText; });
+      }
+      var defLines = textsOf('definition');
+      var charLines = textsOf('characteristics');
+      var useLines = textsOf('use');
+      var statusText = p.reviewStatus !== 'source_verified' ? '待核验' : (draftCount ? '部分待核验' : '来源已核验');
+      var statusCls = p.reviewStatus === 'source_verified' && !draftCount ? 'is-ok' : '';
       var srcMap = {};
-      facts.forEach(function (f) { (f.sourceRefs || []).forEach(function (sid) { if (!srcMap[sid]) srcMap[sid] = D.getSource(sid); }); });
+      verifiedFacts.forEach(function (f) { (f.sourceRefs || []).forEach(function (sid) { if (!srcMap[sid]) srcMap[sid] = D.getSource(sid); }); });
       var sources = Object.keys(srcMap).map(function (k) { return srcMap[k]; }).filter(Boolean);
       var locatables = [];
       routes.forEach(function (r) {
@@ -421,21 +431,23 @@
       drawerEl.innerHTML = '<div class="pl5-drawer__head">' +
         '<div><span class="pl5-eyebrow">' + esc(catLabel(p.category)) + ' · ' + esc(TIER[p.tier] || p.tier) + '</span><b>' + esc(p.name) + '</b></div>' +
         '<div class="pl5-drawer__headbtns"><button type="button" class="pl5-x" data-act="close-drawer" aria-label="收起">×</button></div></div>' +
-        '<div class="pl5-badges"><span>' + esc(p.nameEn || '') + '</span><span class="' + (p.reviewStatus === 'source_verified' ? 'is-ok' : '') + '">' + esc(p.reviewStatus) + '</span></div>' +
-        '<p class="pl5-def">' + esc(p.definition) + '</p>' +
-        '<div class="pl5-sec"><h3>基本特点</h3><ul>' + (p.characteristics || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
-        '<div class="pl5-sec"><h3>主要用途</h3><div class="pl5-tags">' + (p.uses || []).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' +
+        '<div class="pl5-badges"><span>' + esc(p.nameEn || '') + '</span><span class="' + statusCls + '">' + esc(statusText) + '</span></div>' +
+        (defLines.length
+          ? '<p class="pl5-def">' + defLines.map(esc).join(' ') + '</p>'
+          : '<p class="pl5-def pl5-muted">该产品的简介尚未完成来源核验，暂不展示。</p>') +
+        (charLines.length ? '<div class="pl5-sec"><h3>基本特点</h3><ul>' + charLines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+        (useLines.length ? '<div class="pl5-sec"><h3>主要用途</h3><div class="pl5-tags">' + useLines.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' : '') +
         '<div class="pl5-sec"><h3>典型工艺路线</h3><div class="pl5-routelist">' + routes.map(function (r) {
           return '<button type="button" data-act="route" data-route="' + esc(r.routeId) + '"><b>' + esc(r.name) + '</b><em>' + (r.kind === 'alternative' ? '替代' : r.kind === 'blend' ? '调合' : '主路线') + ' · ' + (r.branches || []).length + ' 分支</em></button>';
         }).join('') + '</div></div>' +
         (locatables.length ? '<div class="pl5-sec"><h3>工艺定位</h3><div class="pl5-locate">' + locatables.map(function (x) {
           return '<button type="button" data-act="locate" data-process="' + esc(x.processId) + '">前往 04 炼化定位 ' + esc(x.mapping.deviceLabel || x.processId) + '</button>';
         }).join('') + '</div><p class="pl5-muted">真实模型：assets/tower/tower.obj；探索模块不直接定位，跳转由 L4 热点完成。</p></div>' : '') +
-        '<div class="pl5-sec"><h3>来源资料 <em>' + facts.length + ' 条已核验</em></h3><ul class="pl5-sources">' +
+        '<div class="pl5-sec"><h3>来源资料 <em>' + verifiedFacts.length + ' 条已核验</em></h3><ul class="pl5-sources">' +
         (sources.length ? sources.slice(0, 6).map(function (s) {
           return '<li><span class="pl5-grade">' + esc(s.grade) + '</span><a href="' + esc(s.url) + '" target="_blank" rel="noreferrer">' + esc(s.title) + '</a><i>' + esc(s.org) + '</i></li>';
         }).join('') : '<li class="pl5-muted">暂无已核验来源条目</li>') + '</ul></div>' +
-        '<div class="pl5-drawer__foot"><span>产品数据：阶段 1 · 只读</span><span>' + (p.factIds || []).length + ' 条事实</span></div>';
+        '<div class="pl5-drawer__foot"><span>产品数据：阶段 1 · 只读</span><span>' + verifiedFacts.length + '/' + allFacts.length + ' 条事实已核验</span></div>';
     }
 
     function renderNodeCard() {

@@ -39,7 +39,7 @@
         {
           branchId: 'b_alkylate',
           label: '烷基化油',
-          edges: ['e_atm_feed', 'e_atm_residue', 'e_vac_feed', 'e_vac_vgo', 'e_fcc_feed_vgo', 'e_fcc_lpg', 'e_alk_feed', 'e_alk_out', 'e_blend_alkylate']
+          edges: ['e_atm_feed', 'e_atm_residue', 'e_vac_feed', 'e_vac_vgo', 'e_fcc_feed_vgo', 'e_fcc_lpg', 'e_gr_feed', 'e_gr_c4', 'e_alk_feed_c4', 'e_alk_out', 'e_blend_alkylate']
         },
         {
           branchId: 'b_fcc_naphtha',
@@ -268,6 +268,23 @@
           branchId: 'main',
           label: '裂解 C3 分离',
           edges: ['e_atm_feed', 'e_atm_naphtha', 'e_crack_feed', 'e_crack_c3', 'e_c3_feed', 'e_c3_propylene']
+        }
+      ],
+      mergeNode: null,
+      tailEdges: [],
+      reviewStatus: 'source_verified'
+    },
+    {
+      routeId: 'r_propylene_fcc',
+      productId: 'propylene',
+      name: 'FCC 副产丙烯路线（气体回收）',
+      kind: 'primary',
+      summary: 'FCC 副产 LPG 经炼厂气回收与气体分馏得到 C3 馏分，再经 C3 分离得到丙烯；这与蒸汽裂解同为石油基来源，不是替代理论路线。',
+      branches: [
+        {
+          branchId: 'main',
+          label: 'FCC 气体回收 → C3 分离',
+          edges: ['e_atm_feed', 'e_atm_residue', 'e_vac_feed', 'e_vac_vgo', 'e_fcc_feed_vgo', 'e_fcc_lpg', 'e_gr_feed', 'e_gr_c3', 'e_c3_feed', 'e_c3_propylene']
         }
       ],
       mergeNode: null,

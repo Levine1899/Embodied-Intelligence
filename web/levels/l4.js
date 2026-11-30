@@ -747,6 +747,7 @@
   function exit() {
     if (!window.__l4active) return;
     try { if (window.__plLocate && window.__plLocate.unmountReturn) window.__plLocate.unmountReturn(); } catch (e) {}
+    try { if (window.__plLocate && window.__plLocate.notifyL4Exit) window.__plLocate.notifyL4Exit(); } catch (e) {}
     window.__l4active = false;
     if (stage.renderer) stage.renderer.localClippingEnabled = false;
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
