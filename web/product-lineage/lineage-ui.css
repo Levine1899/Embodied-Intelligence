@@ -429,6 +429,7 @@
   max-height: calc(100% - 150px);
   overflow: auto;
   z-index: 5;
+  pointer-events: auto;
   background: rgba(12, 18, 21, 0.94);
   border: 1px solid rgba(143, 182, 173, 0.28);
   border-radius: 8px;
