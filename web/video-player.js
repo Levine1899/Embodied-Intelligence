@@ -1,5 +1,6 @@
 import { createCategoryControl, createVideoCover, durationLabel, listingUrl, loadVideoGroups, orderVideosForDisplay, posterUrl, readListing, watchUrl } from './video-catalog.js?v=2';
 import { videoUrl } from './assets/site/video-source.js?v=2';
+import { createVideoQuizController, formatQuizBadge, loadQuizBank, readQuizProgress } from './video-quiz.js?v=4';
 
 const status = document.getElementById('catalog-status');
 const content = document.getElementById('watch-content');
@@ -15,11 +16,37 @@ const title = document.getElementById('video-title');
 const category = document.getElementById('video-category');
 const duration = document.getElementById('video-duration');
 const notice = document.getElementById('video-error');
+const quizSection = document.getElementById('video-quiz');
+const quizJumpBtn = document.getElementById('quiz-jump-btn');
+const quizIntro = document.getElementById('quiz-intro');
+const quizIntroStatus = document.getElementById('quiz-intro-status');
 const slowBufferingDelay = 8000;
 
 let selectedVideo;
 let bufferingTimer;
 let resumeTime = 0;
+let quizBank = {};
+let quizProgress = readQuizProgress();
+let quizController = null;
+let currentOrderedVideos = [];
+let currentListing = null;
+let currentCollectionKey = '';
+
+function getNextVideo() {
+  const index = currentOrderedVideos.indexOf(selectedVideo);
+  return index >= 0 && index + 1 < currentOrderedVideos.length ? currentOrderedVideos[index + 1] : null;
+}
+
+function rewatchSelected() {
+  if (!selectedVideo) return;
+  frame.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    player.currentTime = 0;
+  } catch {
+    // 媒体尚未完成元信息加载时忽略重置失败
+  }
+  playSelected();
+}
 
 function clearPlaybackNotice() {
   clearTimeout(bufferingTimer);
@@ -58,6 +85,7 @@ function selectVideo(video) {
 
   queue.querySelector('[aria-current]')?.removeAttribute('aria-current');
   queue.querySelector(`[data-video-id="${video.id}"]`)?.setAttribute('aria-current', 'true');
+  quizController?.setVideo(video, { hasNextVideo: Boolean(getNextVideo()) });
 }
 
 function showPlaybackError() {
@@ -91,6 +119,9 @@ player.addEventListener('playing', () => {
 });
 player.addEventListener('error', () => {
   if (player.error && selectedVideo && player.hasAttribute('src')) showPlaybackError();
+});
+player.addEventListener('ended', () => {
+  quizController?.notifyVideoEnded();
 });
 
 function releaseVideo() {
@@ -129,11 +160,24 @@ function queueItem(video, listing, collection) {
   name.className = 'queue-title';
   name.textContent = video.title;
   caption.append(name);
-  if (!collection) {
-    const label = document.createElement('span');
-    label.className = 'queue-category';
-    label.textContent = video.category;
-    caption.append(label);
+  const hasQuiz = Boolean(quizBank[video.id]?.questions?.length);
+  if (!collection || hasQuiz) {
+    const meta = document.createElement('span');
+    meta.className = 'queue-meta';
+    if (!collection) {
+      const label = document.createElement('span');
+      label.className = 'queue-category';
+      label.textContent = video.category;
+      meta.append(label);
+    }
+    if (hasQuiz) {
+      const record = quizProgress[video.id];
+      const badge = document.createElement('span');
+      badge.className = record && record.total > 0 ? 'quiz-badge is-done' : 'quiz-badge';
+      badge.textContent = formatQuizBadge(record);
+      meta.append(badge);
+    }
+    caption.append(meta);
   }
   button.append(createVideoCover(video), caption);
   button.addEventListener('click', () => {
@@ -150,17 +194,24 @@ function queueItem(video, listing, collection) {
 
 function renderQueue(group, listing) {
   const videos = orderVideosForDisplay(group.videos);
+  currentOrderedVideos = videos;
+  currentListing = listing;
+  currentCollectionKey = group.key;
   if (!videos.includes(selectedVideo)) selectVideo(videos[0]);
+  else quizController?.setHasNextVideo(Boolean(getNextVideo()));
   queueTitle.textContent = group.name;
   queueCount.textContent = `${group.videos.length} 部`;
   queue.replaceChildren(...videos.map(video => queueItem(video, listing, group.key)));
   queue.scrollTop = 0;
   const current = queue.querySelector('[aria-current]');
-  queue.scrollTop = current.getBoundingClientRect().top - queue.getBoundingClientRect().top;
+  if (current) {
+    queue.scrollTop = current.getBoundingClientRect().top - queue.getBoundingClientRect().top;
+  }
 }
 
 async function renderPlayer() {
-  const groups = await loadVideoGroups();
+  const [groups, bank] = await Promise.all([loadVideoGroups(), loadQuizBank()]);
+  quizBank = bank;
   const params = new URLSearchParams(location.search);
   const listing = readListing(groups, params);
   back.href = listingUrl(listing.category, listing.page);
@@ -190,6 +241,38 @@ async function renderPlayer() {
     });
     categories.append(button);
   }
+
+  currentListing = listing;
+  currentCollectionKey = initialCollection.key;
+  currentOrderedVideos = orderVideosForDisplay(initialCollection.videos);
+  quizController = createVideoQuizController({
+    section: quizSection,
+    jumpButton: quizJumpBtn,
+    intro: quizIntro,
+    introStatus: quizIntroStatus,
+    quizBank,
+    onRewatch: rewatchSelected,
+    onNextVideo: () => {
+      const next = getNextVideo();
+      if (!next) return;
+      selectVideo(next);
+      history.replaceState(null, '', watchUrl(next.id, currentListing, currentCollectionKey));
+      playSelected();
+      frame.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const current = queue.querySelector('[aria-current]');
+      if (current) {
+        queue.scrollTop += current.getBoundingClientRect().top - queue.getBoundingClientRect().top;
+      }
+    },
+    onProgressChange: (videoId, record) => {
+      quizProgress[videoId] = record;
+      const badge = queue.querySelector(`[data-video-id="${videoId}"] .quiz-badge`);
+      if (badge) {
+        badge.textContent = formatQuizBadge(record);
+        badge.classList.add('is-done');
+      }
+    }
+  });
 
   selectVideo(video);
   status.hidden = true;

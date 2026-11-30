@@ -6,10 +6,10 @@
   <title>石油科普智能体</title>
   <link rel="stylesheet" href="assets/site/tokens.css">
   <link rel="stylesheet" href="assets/site/page-header.css">
-  <link rel="stylesheet" href="assets/site/video-library.css">
+  <link rel="stylesheet" href="assets/site/video-library.css?v=6">
   <link rel="stylesheet" href="assets/site/auth.css?v=4">
   <script src="assets/site/auth-guard.js?v=1"></script>
-  <script type="module" src="video-player.js?v=5"></script>
+  <script type="module" src="video-player.js?v=9"></script>
 </head>
 <body>
   <header class="site-head">
@@ -42,7 +42,10 @@
             </button>
           </div>
           <div class="video-caption">
-            <div class="video-meta"><span id="video-category"></span><time id="video-duration"></time></div>
+            <div class="video-meta">
+              <span id="video-category"></span>
+              <time id="video-duration"></time>
+            </div>
             <h2 id="video-title" aria-live="polite"></h2>
             <p id="video-error" class="video-notice" role="status" hidden></p>
           </div>
@@ -56,6 +59,14 @@
           <ul class="queue-items" id="queue-items"></ul>
         </section>
       </div>
+      <div id="quiz-intro" class="quiz-intro" hidden>
+        <div>
+          <p class="quiz-intro-title">课后测评</p>
+          <p id="quiz-intro-status" class="quiz-intro-status" role="status"></p>
+        </div>
+        <button id="quiz-jump-btn" class="quiz-jump-btn" type="button" aria-controls="video-quiz" aria-expanded="false">去测评 <span aria-hidden="true">→</span></button>
+      </div>
+      <section id="video-quiz" class="video-quiz" aria-labelledby="video-quiz-title" hidden></section>
     </section>
   </main>
 <script src="float-chat.js?v=8"></script>
