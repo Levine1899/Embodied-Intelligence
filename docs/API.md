@@ -129,12 +129,14 @@
 {
   "question": "石油为什么是黑色的？",
   "conversation_id": "",
-  "user": "一个 UUID 或稳定用户标识"
+  "user": "一个 UUID 或稳定用户标识",
+  "demoMode": "glossary"
 }
 ```
 
 - `question`：1–300 字。
 - `conversation_id`：可空；有值时必须为 UUID，保持 Dify 多轮。
+- `demoMode`：可选；仅白名单 `"glossary"`（名词释义）或 `"calculation"`（石油算一算）有效，服务端映射为 Dify `inputs.demo_mode`，非白名单或省略时传 `inputs: {}`。
 - `user`：**服务端不再信任客户端值**。请求里可继续携带（兼容旧客户端），但会被忽略；
   Dify 收到的是当前 Session 对应用户的稳定 ID（`user.id`）。
 - 响应为 `text/event-stream`，透传 Dify 的 `workflow_started` / `message` / `message_end` 等事件；前端不要把它当 JSON。

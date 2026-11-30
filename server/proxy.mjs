@@ -262,6 +262,11 @@ function sceneContextBlock(sc, actions) {
   return lines.join('\n').slice(0, 1800);
 }
 
+const DIFY_DEMO_MODES = new Set(['glossary', 'calculation']);
+function normalizeDemoMode(raw) {
+  return typeof raw === 'string' && DIFY_DEMO_MODES.has(raw) ? raw : '';
+}
+
 function askMessages(question, ctx, tier, mode, actionMode) {
   const block = (ctx || []).length
     ? '\n\n【可引用的资料】\n' + ctx.map((c, i) => (i + 1) + '. ' + c).join('\n')
@@ -474,6 +479,8 @@ async function dispatchBusiness(req, res, url, payload) {
       return res.end(JSON.stringify({ error: '请求参数无效' }));
     }
     const difyUserId = req.auth.user.id;
+    const demoMode = normalizeDemoMode(payload.demoMode);
+    const inputs = demoMode ? { demo_mode: demoMode } : {};
     const scene = normalizeSceneContext(payload.sceneContext);
     const actions = normalizeRecentActions(payload.recentActions, scene);
     const sceneBlock = sceneContextBlock(scene, actions);
@@ -486,7 +493,7 @@ async function dispatchBusiness(req, res, url, payload) {
       const upstream = await fetch(DIFY_URL + '/chat-messages', {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DIFY_KEY },
-        body: JSON.stringify({ inputs: {}, query, response_mode: 'streaming', conversation_id: payload.conversation_id || '', user: difyUserId })
+        body: JSON.stringify({ inputs, query, response_mode: 'streaming', conversation_id: payload.conversation_id || '', user: difyUserId })
       });
       if (!upstream.ok || !upstream.body) {
         res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });

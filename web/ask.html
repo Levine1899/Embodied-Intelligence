@@ -225,6 +225,26 @@
   .is-empty .chips button{border-radius:4px}
   .chips button,.new-chat,.ans{border-radius:2px}
   .is-empty nav a{border-radius:2px}
+
+  /* 特色能力体验（名词释义 / 石油算一算） */
+  .demo-section{display:none}
+  .is-empty .demo-section{display:block;margin-top:26px}
+  .demo-title{margin:0 0 12px;color:#9a948a;font-size:12px;font-weight:500;letter-spacing:.04em}
+  .demo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .demo-card{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid #273e47;border-radius:4px;background:#102029;color:#cfc8ba}
+  .demo-card__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .demo-card__title-wrap{display:flex;align-items:center;gap:8px}
+  .demo-card__title-wrap svg{width:18px;height:18px;stroke:#d8a24a;flex:none}
+  .demo-card__title{margin:0;font-size:15px;font-weight:600;color:#e8e1d4}
+  .demo-card__desc{margin:0;font-size:12.5px;line-height:1.55;color:#9a948a}
+  .demo-card__examples{display:flex;flex-direction:column;gap:7px}
+  .demo-card__examples button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 11px;border:1px solid #233842;border-radius:4px;background:#0d1921;color:#cfc8ba;font:inherit;font-size:13px;line-height:1.45;text-align:left;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+  .demo-card__examples button::after{content:"↗";color:#678087;flex:none}
+  .demo-card__examples button:hover{background:#182d35;border-color:#5b7779;color:#f3f6f5}
+  .demo-card__custom{margin-top:auto;padding:7px 10px;border:1px dashed rgba(216,162,74,.4);border-radius:4px;background:transparent;color:#d8a24a;font:inherit;font-size:12.5px;cursor:pointer;text-align:center;transition:background .2s,border-color .2s}
+  .demo-card__custom:hover{background:rgba(216,162,74,.08);border-color:#d8a24a}
+  @media(max-width:600px){.demo-grid{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){.demo-card__examples button,.demo-card__custom{transition:none}}
 </style>
 <link rel="stylesheet" href="assets/site/page-header.css">
 <link rel="stylesheet" href="assets/site/auth.css?v=4">
@@ -280,6 +300,10 @@
   </section>
   <h2 class="suggestion-title">不知道从哪里开始？试试这些问题</h2>
   <div class="chips" id="chips"></div>
+  <section class="demo-section" id="demo-section" aria-labelledby="demo-title">
+    <h2 class="demo-title" id="demo-title">特色能力体验</h2>
+    <div class="demo-grid" id="demo-grid"></div>
+  </section>
 </main>
 
 <script src="assets/vendor/marked.umd.js"></script>
@@ -293,9 +317,69 @@ import { videoUrl } from './assets/site/video-source.js?v=1';
   const sendButton = $('#send');
   const output = $('#out');
   const chips = $('#chips');
+  const demoGrid = $('#demo-grid');
   const initialPlaceholder = questionInput.placeholder;
   let pending = null;
   let conversationId = '';
+  const DEMO_CONFIG = {
+    glossary: {
+      title: '名词释义',
+      desc: '用通俗语言解释石油行业术语，附生活类比与实际用途。',
+      placeholder: '输入想了解的石油术语，如“孔隙度”“水力压裂”…',
+      customLabel: '输入自定义术语提问 ↗',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h6"/></svg>',
+      examples: ['什么是 API 度？', '什么叫油气采收率？', '原油里的「馏分」是什么意思？', '什么是「油当量」？']
+    },
+    calculation: {
+      title: '石油算一算',
+      desc: '透明列出换算基准与分步计算过程，算清产量、热值与单位换算。',
+      placeholder: '输入石油换算或估算题，如“10 吨原油能炼多少升柴油”…',
+      customLabel: '输入自定义计算题 ↗',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>',
+      examples: ['1 桶原油大约能炼出多少升汽油？', '1 吨原油大约等于多少桶？', '1 吨原油的热值大约相当于多少吨标准煤？']
+    }
+  };
+  Object.entries(DEMO_CONFIG).forEach(([mode, config]) => {
+    const card = document.createElement('article');
+    card.className = 'demo-card';
+    card.dataset.demoMode = mode;
+    const head = document.createElement('div');
+    head.className = 'demo-card__head';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'demo-card__title-wrap';
+    titleWrap.innerHTML = config.icon;
+    const title = document.createElement('h3');
+    title.className = 'demo-card__title';
+    title.textContent = config.title;
+    titleWrap.appendChild(title);
+    head.append(titleWrap);
+
+    const desc = document.createElement('p');
+    desc.className = 'demo-card__desc';
+    desc.textContent = config.desc;
+
+    const list = document.createElement('div');
+    list.className = 'demo-card__examples';
+    config.examples.forEach(exampleQuestion => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = exampleQuestion;
+      btn.addEventListener('click', () => ask(exampleQuestion));
+      list.appendChild(btn);
+    });
+
+    const custom = document.createElement('button');
+    custom.type = 'button';
+    custom.className = 'demo-card__custom';
+    custom.textContent = config.customLabel;
+    custom.addEventListener('click', () => {
+      questionInput.placeholder = config.placeholder;
+      questionInput.focus({ preventScroll: false });
+    });
+
+    card.append(head, desc, list, custom);
+    demoGrid.appendChild(card);
+  });
   function makeId() {
     try {
       if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
@@ -639,11 +723,17 @@ import { videoUrl } from './assets/site/video-source.js?v=1';
       $('#ask-form').requestSubmit();
     }
   });
-  const initialQuestion = new URLSearchParams(location.search).get('q');
+  const initialParams = new URLSearchParams(location.search);
+  const initialQuestion = initialParams.get('q');
   if (initialQuestion) {
     questionInput.value = initialQuestion.slice(0, 300);
     resizeInput();
     questionInput.focus({ preventScroll:true });
+  }
+  const initialDemo = initialParams.get('demo');
+  if (initialDemo && DEMO_CONFIG[initialDemo]) {
+    questionInput.placeholder = DEMO_CONFIG[initialDemo].placeholder;
+    questionInput.focus({ preventScroll: true });
   }
   $('#ask-form').addEventListener('submit', event => { event.preventDefault(); ask(questionInput.value); });
   $('#new-chat').addEventListener('click', () => {

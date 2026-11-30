@@ -543,6 +543,30 @@ test('Dify SSE 不被缓冲，且服务端用 Session 用户 ID 覆盖客户端�
   assert.equal(upstream.response_mode, 'streaming');
 });
 
+test('Dify chat demoMode 只透传白名单内的值到 inputs.demo_mode', async () => {
+  const ok = await login(proxy, ADMIN.username, PASSWORD);
+  const cookie = sessionCookieFrom(ok);
+  difyRequests = [];
+
+  for (const [label, body, expectedInputs] of [
+    ['glossary', { question: '什么是 API 度？', conversation_id: '', demoMode: 'glossary' }, { demo_mode: 'glossary' }],
+    ['calculation', { question: '1 吨原油大约等于多少桶？', conversation_id: '', demoMode: 'calculation' }, { demo_mode: 'calculation' }],
+    ['invalid', { question: '石油为什么是黑色的', conversation_id: '', demoMode: 'arbitrary_override' }, {}],
+    ['omitted', { question: '石油为什么是黑色的', conversation_id: '' }, {}]
+  ]) {
+    const res = await fetch(baseUrl + '/api/dify-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie, Origin: DEV_ORIGIN },
+      body: JSON.stringify(body)
+    });
+    assert.equal(res.status, 200, label + ' should succeed');
+    await res.text();
+    const sent = difyRequests.at(-1).body;
+    assert.deepEqual(sent.inputs, expectedInputs, label + ' inputs mismatch');
+    assert.equal(sent.query, body.question, label + ' query should stay clean');
+  }
+});
+
 test('AUTH_COOKIE_SECURE=1 时 Cookie 带 Secure（生产 HTTPS 形态）', async t => {
   const secureDir = await makeDataDir('kepu-auth-secure-');
   let secureProxy = null;
