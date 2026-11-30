@@ -27,12 +27,32 @@
   let selectedHotspot = null;
 
   const SCALE = 0.46;
+  /* 管道物质色：6 条流股用高区分度色相（深色场景下也能一眼分开），
+     同时供模型管道、馏分侧线、流动粒子与图例复用，避免图例与场景各写一套。 */
+  const STREAMS = {
+    feed: 0xffc23d,      // 进料 · 金黄
+    vapor: 0x63d8ff,     // 塔顶油气 · 亮青
+    naphtha: 0x35e0a1,   // 石脑油 · 翠绿
+    kerosene: 0xc8f24a,  // 煤油 · 黄绿
+    diesel: 0xff7a2f,    // 柴油 · 橙
+    residue: 0xff4f8b    // 渣油 · 玫红
+  };
+  const LEGEND = [
+    ['进料', STREAMS.feed], ['油气', STREAMS.vapor], ['石脑油', STREAMS.naphtha],
+    ['煤油', STREAMS.kerosene], ['柴油', STREAMS.diesel], ['渣油', STREAMS.residue]
+  ];
+  function hex6(c) { return '#' + ('000000' + c.toString(16)).slice(-6); }
+  function legendHtml() {
+    return '<div class="l4-legend" aria-label="管道颜色">' + LEGEND.map(function (it) {
+      return '<span><i style="background:' + hex6(it[1]) + '"></i>' + it[0] + '</span>';
+    }).join('') + '</div>';
+  }
   const FRACTIONS = [
-    { key: 'topgas', name: '塔顶油气', y: 12.4, color: 0xbfd8cf, route: '冷凝/气分（典型路线）', target: 'atmospheric_tower' },
-    { key: 'naphtha', name: '石脑油馏分', y: 9.66, color: 0x9fd3c6, route: '重整 / 乙烯原料（典型路线）', target: 'atmospheric_tower' },
-    { key: 'kerosene', name: '煤油馏分', y: 8.46, color: 0xd8c9a0, route: '航煤 / 精制（典型路线）', target: 'atmospheric_tower' },
-    { key: 'diesel', name: '柴油馏分', y: 7.27, color: 0xd8a24a, route: '加氢精制 / 调和（典型路线）', target: 'atmospheric_tower' },
-    { key: 'residue', name: '常压渣油', y: 3.2, color: 0xb38a4a, route: '塔底 → 减压蒸馏 / 深加工（典型路线）', target: 'vacuum_tower' }
+    { key: 'topgas', name: '塔顶油气', y: 12.4, color: STREAMS.vapor, route: '冷凝/气分（典型路线）', target: 'atmospheric_tower' },
+    { key: 'naphtha', name: '石脑油馏分', y: 9.66, color: STREAMS.naphtha, route: '重整 / 乙烯原料（典型路线）', target: 'atmospheric_tower' },
+    { key: 'kerosene', name: '煤油馏分', y: 8.46, color: STREAMS.kerosene, route: '航煤 / 精制（典型路线）', target: 'atmospheric_tower' },
+    { key: 'diesel', name: '柴油馏分', y: 7.27, color: STREAMS.diesel, route: '加氢精制 / 调和（典型路线）', target: 'atmospheric_tower' },
+    { key: 'residue', name: '常压渣油', y: 3.2, color: STREAMS.residue, route: '塔底 → 减压蒸馏 / 深加工（典型路线）', target: 'vacuum_tower' }
   ];
 
   function makeFlow(curve, color, count, speed, size, parent) {
@@ -132,12 +152,12 @@
 
   /* 管道物质色：进料/油气/石脑油/煤油/柴油/渣油分开，便于在图里对应物质。 */
   function pipeColor(name) {
-    if (/Pipe_Feed/.test(name)) return 0xe0a24a;
-    if (/Pipe_Top/.test(name)) return 0xbfd8cf;
-    if (/Naphtha/.test(name)) return 0x9fd3c6;
-    if (/Kerosene/.test(name)) return 0xd8c9a0;
-    if (/Diesel/.test(name)) return 0xd8a24a;
-    if (/Vacuum|Residue|Bottom/.test(name)) return 0xb38a4a;
+    if (/Pipe_Feed/.test(name)) return STREAMS.feed;
+    if (/Pipe_Top/.test(name)) return STREAMS.vapor;
+    if (/Naphtha/.test(name)) return STREAMS.naphtha;
+    if (/Kerosene/.test(name)) return STREAMS.kerosene;
+    if (/Diesel/.test(name)) return STREAMS.diesel;
+    if (/Vacuum|Residue|Bottom/.test(name)) return STREAMS.residue;
     return 0x9fb7c0;
   }
 
@@ -164,12 +184,25 @@
         } else if (/^Insulation_Band/.test(n)) {
           insulationMeshes.push(o);
         }
+        /* 管廊支架上的工艺管是场景件、不是 6 条产品流股；压成中性灰避免和图例混色。 */
+        if (/^PipeRack_Pipe_/.test(n) && o.material) {
+          o.material = o.material.clone();
+          o.material.color.setHex(0x3c4a52);
+          if (o.material.emissive) o.material.emissive.setHex(0x000000);
+          o.material.needsUpdate = true;
+        }
         if (/^Pipe_/.test(n)) {
           pipeMeshes.push(o);
           if (o.material) {
             o.material = o.material.clone();
             o.material.color.setHex(pipeColor(n));
             o.userData.pipeColor = pipeColor(n);
+            /* 深色场景里只靠固有色仍偏灰，抬高自发光让 6 条流股真正分开。 */
+            if (o.material.emissive) {
+              o.material.emissive.setHex(pipeColor(n));
+              o.material.emissiveIntensity = 0.95;   // 深色场景里让流股颜色真正亮出来
+              o.material.toneMapped = false;
+            }
             o.material.transparent = true;
             o.material.opacity = 1;
             o.material.depthWrite = true;
@@ -264,6 +297,46 @@
     p.project(camera);
     const rect = stage.renderer.domElement.getBoundingClientRect();
     return { x: rect.left + (p.x + 1) * 0.5 * rect.width, y: rect.top + (1 - p.y) * 0.5 * rect.height };
+  }
+
+  /* 聚焦某热点：一次性相机过渡；用户 pointerdown/wheel 立即取消。返回 Promise<boolean>。 */
+  function focusHotspot(id, opts) {
+    const item = hotspotItems.filter(function (x) { return x.def.id === id; })[0];
+    if (!item || !camera) return Promise.resolve(false);
+    const p = new THREE.Vector3();
+    item.mesh.getWorldPosition(p);
+    const dist = (opts && opts.distance) || 9.5;
+    const dir = new THREE.Vector3().subVectors(camera.position, p);
+    if (dir.lengthSq() < 1e-4) dir.set(0.8, 0.55, 0.8);
+    dir.normalize();
+    const to = p.clone().addScaledVector(dir, dist);
+    to.y = Math.max(p.y + 2.4, Math.min(to.y, p.y + 6.0));
+    const toT = new THREE.Vector3(p.x, p.y + 1.4, p.z);
+    const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+    return new Promise(function (resolve) {
+      let done = false;
+      const vp = stage.viewport;
+      function cleanup() {
+        if (!vp) return;
+        vp.removeEventListener('pointerdown', onUser);
+        vp.removeEventListener('wheel', onUser);
+      }
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        cleanup();
+        resolve(ok);
+      }
+      function onUser() {
+        if (flyHandle) { cancelAnimationFrame(flyHandle); flyHandle = null; }
+        finish(false);
+      }
+      if (vp) {
+        vp.addEventListener('pointerdown', onUser);
+        vp.addEventListener('wheel', onUser, { passive: true });
+      }
+      fly(camera.position.clone(), look, to, toT, 900, function () { finish(true); });
+    });
   }
 
   function onHotspotClick(e) {
@@ -437,7 +510,7 @@
       o.material.clipIntersection = false;
       if (o.material.emissive && o.userData.pipeColor != null) {
         o.material.emissive.setHex(o.userData.pipeColor);
-        o.material.emissiveIntensity = level === 0 ? 0 : 0.35;
+        o.material.emissiveIntensity = level === 0 ? 0 : 0.6;
       }
       o.material.needsUpdate = true;
     });
@@ -504,7 +577,7 @@
       '<div class="lvl2__toolrow"><span class="lvl2__tool-label">过程</span><button type="button" class="lvl__btn" id="l4-replay">重播</button><button type="button" class="lvl__btn" id="l4-reset">恢复外观</button></div>',
       '</div></details>',
       '</div>',
-      '<div class="l4-legend" aria-label="管道颜色"><span><i style="background:#e0a24a"></i>进料</span><span><i style="background:#bfd8cf"></i>油气</span><span><i style="background:#9fd3c6"></i>石脑油</span><span><i style="background:#d8c9a0"></i>煤油</span><span><i style="background:#d8a24a"></i>柴油</span><span><i style="background:#b38a4a"></i>渣油</span></div>',
+      legendHtml(),
       '<button type="button" class="lvl__back" id="l4-back">返回总览</button>'
     ].join('');
     stage.viewport.appendChild(ui);
@@ -587,8 +660,8 @@
 
   /* ---------- 相机 ---------- */
   let flyHandle = null;
-  function fly(from, fromT, to, toT, dur) {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { camera.position.copy(to); camera.lookAt(toT); return; }
+  function fly(from, fromT, to, toT, dur, onDone) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { camera.position.copy(to); camera.lookAt(toT); if (onDone) onDone(); return; }
     if (!camera) return;
     const t0 = performance.now();
     if (flyHandle) cancelAnimationFrame(flyHandle);
@@ -599,6 +672,7 @@
       camera.position.lerpVectors(from, to, e);
       camera.lookAt(new THREE.Vector3().lerpVectors(fromT, toT, e));
       if (k < 1) flyHandle = requestAnimationFrame(step);
+      else { flyHandle = null; if (onDone) onDone(); }
     })();
   }
 
@@ -667,10 +741,12 @@
       hint.textContent = assetLoaded ? '装置群 · 选择剖切、进料或馏分' : '装置模型加载中…';
       syncHotspots();
     }, 1500);
+    try { if (window.__plLocate && window.__plLocate.mountReturn) window.__plLocate.mountReturn(); } catch (e) {}
   }
 
   function exit() {
     if (!window.__l4active) return;
+    try { if (window.__plLocate && window.__plLocate.unmountReturn) window.__plLocate.unmountReturn(); } catch (e) {}
     window.__l4active = false;
     if (stage.renderer) stage.renderer.localClippingEnabled = false;
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
@@ -705,6 +781,8 @@
     get selectedFraction() { return selectedFraction; },
     get groups() { return { full: fullMeshes.length, half: halfMeshes.length, trays: trayMeshes.length, hotspots: hotspotMeshes.length }; },
     selectHotspot: selectHotspot,
+    focusHotspot: focusHotspot,
+    get selectedHotspot() { return selectedHotspot; },
     selectFraction: selectFraction,
     startFlow: function () {
       var b = ui && ui.querySelector('#l4-flow');

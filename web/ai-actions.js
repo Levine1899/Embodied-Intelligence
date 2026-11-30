@@ -104,7 +104,11 @@
         if (!global.__l5 || typeof global.__l5.select !== 'function') return fail('UNAVAILABLE', '产品去向关卡尚未准备好');
         return ok();
       },
-      run: function (args) { global.__l5.select(Number(args.index)); return ok({ index: Number(args.index) }); }
+      run: function (args) {
+        /* 标记来源：Mission M5 只接受用户手选，AI 建议不能直接完成任务。 */
+        global.__l5.select(Number(args.index), { source: 'ai' });
+        return ok({ index: Number(args.index) });
+      }
     }
   };
 

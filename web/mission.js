@@ -304,7 +304,12 @@
     if (state.status !== 'active') state.status = 'active';
     var step = current();
     if (!step) return;
-    if (step.id === 'M5' && global.__l5) state.flags.pickedCount = (global.__l5.picked || []).length;
+    if (step.id === 'M5' && global.__l5) {
+      if (global.__l5.setMode) global.__l5.setMode('challenge');
+      /* 入口意图：L5 默认进产品探索，Mission 的 M5 必须显式请求挑战模式。 */
+      global.__l5PendingMode = 'challenge';
+      state.flags.pickedCount = (global.__l5.picked || []).length;
+    }
     busy = true;
     if (global.Voice) global.Voice.stop();
     render();
@@ -313,6 +318,7 @@
     if (!state.startedAt) state.startedAt = now();
     save();
     await enterStage(step.stage);
+    if (step.id === 'M5' && global.__l5PendingMode === 'challenge') global.__l5PendingMode = null;
     busy = false;
     save();
     armAutoHint();
@@ -380,6 +386,18 @@
       if (state.flags.full && state.flags.fraction === 'diesel') completeStep();
     } else if (step.id === 'M5') {
       if (action === 'select_product') {
+        /* 只接受用户手选的挑战事件：AI 建议 / 自动导览不计入任务。 */
+        if (result === 'ai' || result === 'route') {
+          state.lastHint = 'M5 需要你亲自点选一个产品；AI 建议或自动导览不计入任务。';
+          save();
+          return;
+        }
+        var mode = (global.__l5 && global.__l5.getMode) ? global.__l5.getMode() : 'challenge';
+        if (mode !== 'challenge') {
+          state.lastHint = '当前是产品探索模式；切回挑战模式再选择产品。';
+          save();
+          return;
+        }
         var picked = (global.__l5 && global.__l5.picked) || [];
         var before = Number(state.flags.pickedCount) || 0;
         state.flags.pickedCount = picked.length;

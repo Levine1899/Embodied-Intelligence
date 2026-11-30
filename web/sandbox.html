@@ -132,6 +132,7 @@ body.journey-tour.journey-paused .lvl-entries{display:none!important}
 </style>
 <link rel="stylesheet" href="assets/site/auth.css?v=4">
 <link rel="stylesheet" href="assets/site/chapter-tree.css?v=2">
+<link rel="stylesheet" href="product-lineage/lineage-ui.css?v=9">
 <script src="assets/site/auth-guard.js?v=1"></script>
 </head>
 <body>
@@ -208,7 +209,7 @@ body.journey-tour.journey-paused .lvl-entries{display:none!important}
 <script src="assets/site/ambient.js?v=3"></script>
 <script src="world/registry.js?v=v40"></script>
 <script src="world/state.js?v=v41"></script>
-<script src="scene-context.js?v=1"></script>
+<script src="scene-context.js?v=2"></script>
 <script src="immersion.js?v=fix92"></script>
 <link rel="stylesheet" href="assets/site/tokens.css">
 <style>
@@ -341,7 +342,7 @@ body.journey-tour.journey-paused .lvl-entries{display:none!important}
   .lvl[data-level-id="l4"] .lvl__chip{padding:6px 9px;font-size:11px}
   .l4-legend{position:absolute;right:14px;bottom:52px;display:flex;flex-wrap:wrap;gap:4px 8px;max-width:270px;font-size:10px;color:#a9bac2;background:rgba(7,15,22,.88);border:1px solid #24353f;padding:5px 7px;pointer-events:none}
   .l4-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-  .l4-legend i{display:inline-block;width:6px;height:6px;border-radius:50%}
+  .l4-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.65),0 0 7px currentColor}
   .lvl__act.lvl2{width:min(392px,calc(100% - 28px));max-width:392px;max-height:calc(100% - 94px);overflow:auto;padding:14px 15px 12px;
     background:linear-gradient(180deg,rgba(12,24,33,.97),rgba(6,17,24,.97));border:1px solid #2c4350;border-left:3px solid #f0a22e;
     border-radius:10px;box-shadow:0 18px 44px rgba(0,0,0,.55);scrollbar-width:thin;scrollbar-color:#36515e transparent}
@@ -408,13 +409,26 @@ body.journey-tour.journey-paused .lvl-entries{display:none!important}
 <script src="levels/l1.js?v=v80"></script>
 <script src="levels/l2.js?v=v58"></script>
 <script src="levels/l3.js?v=v77"></script>
-<script src="levels/l4.js?v=v65"></script>
-<script src="levels/l5.js?v=v23"></script>
-<script src="ai-actions.js?v=1"></script>
+<script src="levels/l4.js?v=v69"></script>
+<script src="product-lineage/data/sources.js?v=1"></script>
+<script src="product-lineage/data/products.js?v=1"></script>
+<script src="product-lineage/data/processes.js?v=1"></script>
+<script src="product-lineage/data/facts.js?v=1"></script>
+<script src="product-lineage/data/graph.js?v=1"></script>
+<script src="product-lineage/data/routes.js?v=1"></script>
+<script src="product-lineage/data/devices.js?v=1"></script>
+<script src="product-lineage/data/validate.js?v=1"></script>
+<script src="product-lineage/data/index.js?v=1"></script>
+  <script src="product-lineage/data/quiz.js?v=1"></script>
+  <script src="product-lineage/locate.js?v=6"></script>
+<script src="product-lineage/l5-explore.js?v=23"></script>
+<script src="product-lineage/state.js?v=3"></script>
+<script src="levels/l5.js?v=v32"></script>
+<script src="ai-actions.js?v=2"></script>
 <script src="journey-store.js?v=2"></script>
 <script src="voice.js?v=9"></script>
-<script src="mission.js?v=14"></script>
-<script src="journey.js?v=7"></script>
+<script src="mission.js?v=16"></script>
+<script src="journey.js?v=9"></script>
 <script src="float-chat.js?v=8"></script>
 <style>
 .device-card{position:absolute;left:0;top:0;transform:translate(-50%,-100%);z-index:8;width:min(280px,calc(100% - 24px));border:1px solid #3d3a33;background:rgba(11,15,17,.96);padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.38)}

@@ -378,6 +378,8 @@
       facts: facts,
       contextLines: lines,
       topic: topic,
+      /* P0：把产品谱系状态随 handoff 带到写作页；模块未加载时回退到上下文里的同名字段。 */
+      lineage: (global.ProductLineageState && global.ProductLineageState.get) ? global.ProductLineageState.get() : (state.lineage || null),
       createdAt: nowIso()
     };
   }
