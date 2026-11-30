@@ -451,12 +451,12 @@
         }).join('') + '</div></div>' +
         (locatables.length ? '<div class="pl5-sec"><h3>工艺定位</h3><div class="pl5-locate">' + locatables.map(function (x) {
           return '<button type="button" data-act="locate" data-process="' + esc(x.processId) + '">前往 04 炼化定位 ' + esc(x.mapping.deviceLabel || x.processId) + '</button>';
-        }).join('') + '</div><p class="pl5-muted">真实模型：assets/tower/tower.obj；探索模块不直接定位，跳转由 L4 热点完成。</p></div>' : '') +
+        }).join('') + '</div></div>' : '') +
         '<div class="pl5-sec"><h3>来源资料 <em>' + verifiedFacts.length + ' 条已核验</em></h3><ul class="pl5-sources">' +
         (sources.length ? sources.slice(0, 6).map(function (s) {
           return '<li><span class="pl5-grade">' + esc(s.grade) + '</span><a href="' + esc(s.url) + '" target="_blank" rel="noreferrer">' + esc(s.title) + '</a><i>' + esc(s.org) + '</i></li>';
         }).join('') : '<li class="pl5-muted">暂无已核验来源条目</li>') + '</ul></div>' +
-        '<div class="pl5-drawer__foot"><span>产品数据：阶段 1 · 只读</span><span>' + verifiedFacts.length + '/' + allFacts.length + ' 条事实已核验</span></div>';
+        '<div class="pl5-drawer__foot"><span>' + verifiedFacts.length + '/' + allFacts.length + ' 条事实已核验</span></div>';
     }
 
     function renderNodeCard() {
@@ -478,9 +478,9 @@
         '<p class="pl5-def">' + esc(pr.description || '') + '</p>' +
         '<div class="pl5-io"><div><span>输入</span><b>' + (ins.length ? ins.map(nodeLabel).join('、') : '—') + '</b></div><div><span>输出</span><b>' + (outs.length ? outs.map(nodeLabel).join('、') : '—') + '</b></div></div>' +
         '<div class="pl5-sec"><h3>当前路线中的作用</h3><p class="pl5-muted">' + esc(routeRoleText(pr.processId)) + '</p></div>' +
-        '<div class="pl5-sec"><h3>三维定位</h3>' + (m && m.locatable
-          ? '<div class="pl5-locate"><button type="button" data-act="locate" data-process="' + esc(pr.processId) + '">前往 04 炼化定位 ' + esc(m.deviceLabel || '') + '</button></div><p class="pl5-muted">定位接口：__l4.hotspotPoint("' + esc(m.l4Hotspot) + '") / __l4.selectHotspot("' + esc(m.l4Hotspot) + '")</p>'
-          : '<p class="pl5-muted">无三维设备映射。可查看知识信息，但本阶段不提供假定位。</p>') + '</div>' +
+        (m && m.locatable
+          ? '<div class="pl5-sec"><h3>三维定位</h3><div class="pl5-locate"><button type="button" data-act="locate" data-process="' + esc(pr.processId) + '">前往 04 炼化定位 ' + esc(m.deviceLabel || '') + '</button></div></div>'
+          : '') +
         (facts.length ? '<div class="pl5-sec"><h3>可核验事实</h3><ul class="pl5-facts">' + facts.map(function (f) {
           return '<li>' + esc(f.factText) + '<a href="' + esc((D.getSource(f.sourceRefs[0]) || {}).url || '#') + '" target="_blank" rel="noreferrer">来源</a></li>';
         }).join('') + '</ul><p class="pl5-muted">' + (sources.length ? '已绑定 ' + sources.length + ' 个来源' : '') + '</p></div>' : '');
