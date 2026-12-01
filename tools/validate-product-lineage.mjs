@@ -24,7 +24,10 @@ const FILES = [
   'graph.js',
   'routes.js',
   'devices.js',
-  'validate.js'
+  'validate.js',
+  /* 准入 helper：与浏览器加载顺序一致，CLI 也校验它可加载。
+     文件名刻意避开 mission.js 子串，防止测试里 indexOf('mission.js') 误命中。 */
+  'admission-rules.js'
 ];
 
 const args = process.argv.slice(2);

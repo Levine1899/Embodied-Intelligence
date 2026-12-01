@@ -34,4 +34,4 @@ jobs:
       - name: Validate product-lineage data
         run: node tools/validate-product-lineage.mjs
       - name: Product-lineage tests
-        run: node --test tests/product-lineage-data.test.mjs tests/product-lineage-state.test.mjs tests/product-lineage-locate.test.mjs tests/product-lineage-l5-isolation.test.mjs tests/product-lineage-review-fixes.test.mjs
+        run: node --test tests/product-lineage-data.test.mjs tests/product-lineage-state.test.mjs tests/product-lineage-locate.test.mjs tests/product-lineage-l5-isolation.test.mjs tests/product-lineage-review-fixes.test.mjs tests/product-lineage-phase0.test.mjs

@@ -228,6 +228,44 @@
     });
     stats.routes = routes.length;
 
+    /* ---------- 审核准入一致性 ---------- */
+    /* 这些是 warning 而非 error：数据本身是“真实但未核验”，不应阻断校验；
+       但必须显式记录，避免 draft 工艺被正式路线悄悄展示而无人知晓。
+       渲染层的准入由 admission.js 统一处理，这里只负责让差异可见。 */
+    (function checkAdmissionConsistency() {
+      var FORMAL = { source_verified: true, technical_reviewed: true, approved: true };
+      var procById = {};
+      processes.forEach(function (pr) { procById[pr.processId] = pr; });
+      var nodeById = {};
+      (graph.nodes || []).forEach(function (n) { nodeById[n.nodeId] = n; });
+      var edgeById = {};
+      (graph.edges || []).forEach(function (e) { edgeById[e.edgeId] = e; });
+
+      routes.forEach(function (r) {
+        if (!FORMAL[r.reviewStatus]) return;
+        var ids = [];
+        (r.edgeIds || []).forEach(function (id) { ids.push(id); });
+        (r.branches || []).forEach(function (b) { (b.edges || []).forEach(function (id) { ids.push(id); }); });
+        (r.tailEdges || []).forEach(function (id) { ids.push(id); });
+        var draft = [];
+        ids.forEach(function (id) {
+          var e = edgeById[id];
+          if (!e) return;
+          [e.from, e.to].forEach(function (nid) {
+            var n = nodeById[nid];
+            if (!n || n.nodeType !== 'process' || !n.processId) return;
+            var pr = procById[n.processId];
+            if (pr && !FORMAL[pr.reviewStatus] && draft.indexOf(pr.processId) < 0) draft.push(pr.processId);
+          });
+        });
+        if (draft.length) {
+          warn('ROUTE_DRAFT_PROCESS',
+            '路线 ' + r.routeId + ' 标为 ' + r.reviewStatus + '，但引用了未准入工艺：' + draft.join(', ') +
+            '（渲染层已降级为“含待核验环节”，请安排专业核验）', r.routeId);
+        }
+      });
+    })();
+
     /* 产品 routeIds 与 factIds 交叉校验 */
     products.forEach(function (p) {
       (p.routeIds || []).forEach(function (rid) {
