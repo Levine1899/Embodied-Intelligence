@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>产品谱系 · 石油产品数字展厅（阶段 1 隔离原型）</title>
+  <meta name="description" content="石油产品数字展厅与工艺路线图的独立视觉原型；只读产品谱系数据，不接入生产 L5。">
+  <link rel="stylesheet" href="../../../assets/site/tokens.css">
+  <link rel="stylesheet" href="atlas.css">
+</head>
+<body>
+  <div class="app" id="app" data-view="hall">
+    <header class="topbar">
+      <a class="brand" href="?view=hall" data-nav="hall" aria-label="返回展品大厅">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <path d="M6 26V7l10-3 10 5v17" stroke="currentColor" stroke-width="1.1"/>
+            <path d="M10 26V11.5l6-1.8 6 3V26" stroke="currentColor" stroke-width="1.1"/>
+            <path d="M4 26h24M13 26v-6h6v6" stroke="currentColor" stroke-width="1.1"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>产品谱系 <em>PRODUCT ATLAS</em></strong>
+          <small>石油产品数字展厅 · 阶段 1 独立原型</small>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="展厅与路线">
+        <button class="nav-link is-active" data-nav="hall">展品大厅</button>
+        <button class="nav-link" data-nav="gasoline">汽油调合</button>
+        <button class="nav-link" data-nav="propylene">丙烯来源</button>
+        <button class="nav-link" data-nav="fiber">聚酯纤维</button>
+      </nav>
+
+      <div class="top-actions">
+        <span class="chip chip-isolated"><i aria-hidden="true"></i>隔离原型 · STAGE 1</span>
+        <span class="top-meta">数据只读 · 未接入生产 L5</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="hall-view" id="hallView" aria-label="产品展厅">
+        <div class="scene" id="scene">
+          <div class="scene-copy">
+            <p class="eyebrow">PETROLEUM PRODUCTS · DIGITAL SHOWROOM</p>
+            <h1>从分子到材料<br><em>七件石油产品</em></h1>
+            <p class="lede">七件展品，三种观察尺度。产品颜色尽量接近真实物质，分类色只出现在台座、标签与细边上。</p>
+          </div>
+          <div class="scene-aside">
+            <div class="scene-stat"><span>07</span><small>展品<br>EXHIBITS</small></div>
+            <div class="scene-stat"><span>03</span><small>路线<br>ROUTE MAPS</small></div>
+          </div>
+          <div class="scene-hint" id="sceneHint">
+            <span class="mouse-glyph" aria-hidden="true"></span>
+            <span>拖动环视 · 滚轮缩放 · 点击展品</span>
+          </div>
+          <div class="scene-fallback" id="sceneFallback" hidden>
+            <strong>三维场景未能初始化</strong>
+            <p>请使用支持 WebGL 的浏览器，或直接通过下方目录查看展品与路线数据。</p>
+          </div>
+        </div>
+
+        <div class="index-bar" role="list" aria-label="展品目录">
+          <div class="index-head">
+            <span class="index-label">展品目录</span>
+            <span class="index-sub">INDEX / 01–07</span>
+          </div>
+          <div class="index-track" id="indexTrack"></div>
+        </div>
+
+        <aside class="detail" id="detail" hidden aria-label="展品详情">
+          <button class="detail-close" id="detailClose" aria-label="关闭详情">×</button>
+          <div class="detail-scroll" id="detailScroll">
+            <div class="detail-head">
+              <span class="detail-no" id="detailNo">01</span>
+              <div>
+                <p class="detail-cat" id="detailCat"></p>
+                <h2 id="detailName"></h2>
+                <p class="detail-en" id="detailEn"></p>
+              </div>
+            </div>
+            <p class="detail-summary" id="detailSummary"></p>
+            <div class="detail-actions" id="detailActions"></div>
+            <section class="detail-section">
+              <div class="section-head"><h3>核验要点</h3><span>VERIFIED NOTES</span></div>
+              <ul class="fact-list" id="detailFacts"></ul>
+            </section>
+            <section class="detail-section">
+              <div class="section-head"><h3>相关路线</h3><span>ROUTES</span></div>
+              <div class="route-list" id="detailRoutes"></div>
+            </section>
+            <section class="detail-section">
+              <div class="section-head"><h3>标准与来源</h3><span>SOURCES</span></div>
+              <div class="source-list" id="detailSources"></div>
+            </section>
+            <p class="detail-note" id="detailNote"></p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="route-view" id="routeView" hidden aria-label="工艺路线图">
+        <div class="route-shell">
+          <div class="route-head">
+            <button class="back-btn" id="backToHall">
+              <span aria-hidden="true">←</span> 返回展品
+            </button>
+            <div class="route-title-wrap">
+              <p class="eyebrow" id="routeKicker">ROUTE MAP</p>
+              <h2 id="routeTitle">工艺路线</h2>
+              <p class="route-lede" id="routeLede"></p>
+            </div>
+            <div class="route-head-meta" id="routeHeadMeta"></div>
+          </div>
+          <div class="route-map-mount" id="routeMapMount"></div>
+          <div class="route-controls" id="routeControls">
+            <button class="ghost-btn" id="btnExpandAll">展开全部</button>
+            <button class="ghost-btn" id="btnMainChain">仅看主链</button>
+            <button class="ghost-btn" id="btnResetMap">重置视图</button>
+            <span class="route-tip">点击节点查看上下游 · 收起泳道可减少分叉</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-foot">
+      <span><i class="dot dot-ok" aria-hidden="true"></i>产品谱系数据只读接入 <code>web/product-lineage/data</code></span>
+      <span>教学结构示意 · 不是实体管道连接</span>
+      <span>审核状态以 <code>admission-rules.js</code> 为准</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../../../assets/three.browser.js"></script>
+  <script src="../../../product-lineage/data/sources.js"></script>
+  <script src="../../../product-lineage/data/products.js"></script>
+  <script src="../../../product-lineage/data/processes.js"></script>
+  <script src="../../../product-lineage/data/facts.js"></script>
+  <script src="../../../product-lineage/data/graph.js"></script>
+  <script src="../../../product-lineage/data/routes.js"></script>
+  <script src="../../../product-lineage/data/devices.js"></script>
+  <script src="../../../product-lineage/data/validate.js"></script>
+  <script src="../../../product-lineage/data/admission-rules.js"></script>
+  <script src="../../../product-lineage/data/index.js"></script>
+  <script src="js/data-adapter.js"></script>
+  <script src="js/materials.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/hall.js"></script>
+  <script src="js/route-map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
