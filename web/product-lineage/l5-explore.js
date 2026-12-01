@@ -25,13 +25,78 @@
     blend: 0xd8a24a,
     product: 0xe0b268
   };
+  var NODE_TYPE_LABEL = {
+    feedstock: '原料',
+    fraction: '馏分',
+    process: '工艺',
+    intermediate: '中间体',
+    blend: '调合',
+    product: '产品'
+  };
+
+  /* 路线取景的纯几何计算（不依赖 THREE / DOM），便于直接测试边界。
+   * points: [{x,y,z}] 世界坐标；返回 null 表示没有可用节点。
+   * 边界处理：
+   *  - 空数组 / 全部非法坐标 → null
+   *  - 单节点或共面（零尺寸）→ 用 12 的下限跨度兜底，避免相机贴进节点
+   *  - fov 非法（0/负/>=180/非数字）→ 回退 40°（immersion.js 场景相机实际值）
+   *  - aspect 非法 → 1；极窄宽高比按横向视野放宽距离
+   *  - 距离不小于 near 的 20 倍，避免被近裁面切掉 */
+  function computeRouteFrame(points, fovDeg, aspect, near) {
+    if (!points || !points.length) return null;
+    var minX = Infinity, minY = Infinity, minZ = Infinity;
+    var maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    var valid = 0;
+    points.forEach(function (p) {
+      if (!p || !isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) return;
+      valid += 1;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    });
+    if (!valid || !isFinite(minX)) return null;
+    var center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 };
+    var size = { x: maxX - minX, y: maxY - minY, z: maxZ - minZ };
+    var span = Math.max(size.x, size.y, size.z * 0.85, 12);
+    var deg = isFinite(fovDeg) && fovDeg > 1 && fovDeg < 179 ? fovDeg : 40;
+    var halfH = Math.tan((deg * Math.PI / 180) / 2);
+    var ratio = isFinite(aspect) && aspect > 0 ? aspect : 1;
+    var halfW = halfH * ratio;
+    var byHeight = (span / 2) / halfH;
+    var byWidth = size.x > 0 ? (size.x / 2) / halfW : 0;
+    var dist = Math.max(byHeight, byWidth) * 1.35 + 6;
+    var n = isFinite(near) && near > 0 ? near : 0.1;
+    dist = Math.max(dist, n * 20);
+    return {
+      center: center, size: size, span: span,
+      fov: deg, aspect: ratio, dist: dist, nodeCount: valid
+    };
+  }
 
   function create(ctx) {
     var THREE = ctx.THREE;
     var stage = ctx.stage;
     var anchor = ctx.anchor;
     var D = global.ProductLineageData;
+    var A = global.ProductLineageAdmission || null;
     var camera = ctx.getCamera();
+
+    /* 准入上下文：只读快照，供 admission helper 计算路线内工艺状态。
+       helper 未加载时 admissionOf* 退化为“全部视为正式”，并 console.warn 一次，
+       保证旧加载顺序下不会白屏（但会在控制台暴露配置问题）。 */
+    var admissionCtx = { graph: D ? D.graph : null, processes: D ? { all: D.processes } : null };
+    var admissionWarned = false;
+    function needAdmission() {
+      if (A) return A;
+      if (!admissionWarned && typeof console !== 'undefined' && console.warn) {
+        admissionWarned = true;
+        console.warn('[product-lineage] ProductLineageAdmission 未加载：审核准入判断退化为放行，请检查脚本顺序。');
+      }
+      return null;
+    }
 
     var root = new THREE.Group();
     root.name = 'product-lineage-explore';
@@ -59,12 +124,28 @@
     var productPickables = [];
     var decorPickables = [];   // 装置示意/教学枢纽：只做说明与回全景，不参与产品选择
     var nodePickables = [];
-    var productNodes = {};   // productId -> {mesh, ring, label, baseColor, proxy}
+    var productNodes = {};   // productId -> {root, mesh, ring, label, tag, baseMesh, proxy, cat, visual, fallback}
+    var visualsLib = null;   // 产品展品共享材质/几何；只由本模块创建和释放
+    var labelLayer = null;   // 概览产品标签的 DOM 层，避免 14×2 个精灵互相压字
+    var labelItems = [];
+    var labelVec = new THREE.Vector3();
+    var labelProjected = new THREE.Vector3();
     var laneInfo = [];
     var routeLabels = [];
-    var routeNodes = {};     // nodeId -> {mesh, label, pos}
+    var routeNodes = {};     // nodeId -> {root, mesh, ring, pos, type, pending, labelEl, lane}
+    var routeEdges = [];     // 当前路线边记录，用于选中节点时只提亮直接关系
+    var routeLabelLayer = null;
+    var routeLabelItems = [];
+    var routeLaneItems = [];
+    var routeGeo = null;     // 路线节点共享几何；登记到 SHARED_GEO，避免切路线时误释放
+    var routeHeadEl = null;
+    var legendEl = null;
+    var legendBase = '';
+    var hiddenBranches = {}; // routeId -> {branchId: true}，仅运行时状态，不写知识数据
+    var routeLabelVec = new THREE.Vector3();
+    var routeLabelProjected = new THREE.Vector3();
+    var routeLabelRects = [];
     var zoomFocus = new THREE.Vector3(); // 滚轮缩放的中心点（概览/路线/节点）
-    var routeEdges = [];
     var lodTimer = null;
     var hoverProduct = null;
     var hubLabel = null;
@@ -101,6 +182,29 @@
       for (var i = 0; i < CATS.length; i += 1) if (CATS[i].id === id) return CATS[i];
       return CATS[0];
     }
+
+    /* ---------- 审核准入封装（统一入口，避免各处各写一套判断） ---------- */
+    /* 正式教学视图可展示的路线：自身已准入，且至少有一条可用。draft/retired 路线一律排除。 */
+    function visibleRoutesOf(productId) {
+      var all = (D && D.routesForProduct) ? D.routesForProduct(productId) : [];
+      var adm = needAdmission();
+      if (!adm) return all;
+      return adm.visibleRoutes(all, admissionCtx);
+    }
+    function admissionOfRoute(route) {
+      var adm = needAdmission();
+      if (!adm || !route) return { presentation: 'formal', visible: true, formal: true, badge: null, pendingProcessIds: [] };
+      return adm.routeAdmission(route, admissionCtx);
+    }
+    function admissionOfProcess(pr) {
+      var adm = needAdmission();
+      if (!adm || !pr) return { presentation: 'formal', formal: true, pending: false, hidden: false, status: 'source_verified' };
+      return adm.processAdmission(pr);
+    }
+    /* 工艺说明只在工艺本身已准入时作为正式内容展示；
+       draft 工艺被正式路线引用时，说明降级为“待核验”，不与已核验文本同语气。 */
+    function isProcessFormal(pr) { return admissionOfProcess(pr).formal; }
+
     function label(text, hex, scale) {
       if (typeof global.__lvlLabel === 'function') {
         var sp = global.__lvlLabel(text, hex || '#c9d6dc');
@@ -130,21 +234,44 @@
       sp.scale.set((canvas.width / canvas.height) * 0.9, 0.9, 1);
       return sp;
     }
+    /* 共享资源登记：这些几何在 create() 生命周期内被多个 Mesh 复用，
+       只能在 dispose() 时统一释放，不能被 clearGroup() 释放。
+       之前 ARROW_GEO 是懒创建且不在白名单里，导致第二次切换路线时箭头几何已被
+       dispose 却仍被复用（渲染失效）。这里改为显式登记，新增共享几何不再依赖
+       手工维护的一组 !== 比较。 */
+    var SHARED_GEO = [];
+    function hostSharedGeometry(geo) {
+      if (geo && SHARED_GEO.indexOf(geo) < 0) SHARED_GEO.push(geo);
+      return geo;
+    }
+    Object.keys(GEO).forEach(function (k) { hostSharedGeometry(GEO[k]); });
+    var ARROW_GEO = hostSharedGeometry(new THREE.ConeGeometry(0.13, 0.4, 10));
+
+    function isSharedGeometry(geo) {
+      return !!geo && SHARED_GEO.indexOf(geo) >= 0;
+    }
+    /* 释放一个子对象上的实例资源；共享几何与外部纹理不动。
+       material.map 由 __lvlLabel 创建的 CanvasTexture 属于实例资源，随材质一起释放。 */
+    function disposeInstance(o) {
+      if (o.geometry && !isSharedGeometry(o.geometry)) o.geometry.dispose();
+      if (!o.material) return;
+      var mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(function (mat) {
+        if (!mat) return;
+        if (mat.map && mat.map.dispose) mat.map.dispose();
+        mat.dispose();
+      });
+    }
     function clearGroup(group) {
       while (group.children.length) {
         var child = group.children.pop();
-        child.traverse(function (o) {
-          if (o.geometry && o.geometry !== GEO.node && o.geometry !== GEO.ring &&
-              o.geometry !== GEO.proxy && o.geometry !== GEO.slab && o.geometry !== GEO.hub &&
-              o.geometry !== GEO.hubRing && o.geometry !== GEO.equip) {
-            o.geometry.dispose();
-          }
-          if (o.material) {
-            if (o.material.map && o.material.map.dispose) o.material.map.dispose();
-            o.material.dispose();
-          }
-        });
+        child.traverse(function (o) { disposeInstance(o); });
       }
+    }
+    function disposeSharedGeometry() {
+      SHARED_GEO.forEach(function (geo) { if (geo && geo.dispose) geo.dispose(); });
+      SHARED_GEO.length = 0;
+      ARROW_GEO = null;
     }
     function lineMaterial(color, dashed, opacity) {
       if (dashed) {
@@ -159,9 +286,7 @@
       group.add(line);
       return line;
     }
-    var ARROW_GEO = null;
     function addArrow(group, from, to, color) {
-      if (!ARROW_GEO) ARROW_GEO = new THREE.ConeGeometry(0.13, 0.4, 10);
       var dir = new THREE.Vector3().subVectors(to, from);
       if (dir.lengthSq() < 1e-6) return null;
       var m = new THREE.Mesh(ARROW_GEO, new THREE.MeshBasicMaterial({ color: color, toneMapped: false }));
@@ -221,11 +346,15 @@
         '  </div>',
         '</div>',
         '<div class="pl5-routes" id="pl5-routes" hidden></div>',
+        '<div class="pl5-rhead" id="pl5-rhead" hidden></div>',
+        '<div class="pl5-labels" id="pl5-labels" aria-hidden="true"></div>',
+        '<div class="pl5-route-labels" id="pl5-route-labels" aria-hidden="true"></div>',
+        '<div class="pl5-rlegend" id="pl5-rlegend" hidden></div>',
         '<aside class="pl5-quiz" id="pl5-quiz" aria-label="产品问答"></aside>',
         '<div class="pl5-drawer" id="pl5-drawer"></div>',
         '<div class="pl5-node" id="pl5-node" hidden></div>',
         '<div class="pl5-toast" id="pl5-toast" hidden></div>',
-        '<div class="pl5-legend" aria-label="图例说明">',
+        '<div class="pl5-legend" id="pl5-legend" aria-label="图例说明">',
         '  <b class="pl5-legend__title">图例 · 说明</b>',
         '  <span title="真实设备模型在 04 炼化；这里的装置只是教学示意，不能定位"><i class="dot dot--real"></i>真实设备（04 炼化）</span>',
         '  <span title="球体是产品节点，点击查看产品详情与路线"><i class="dot dot--product"></i>产品节点</span>',
@@ -244,7 +373,12 @@
       toastEl = ui.querySelector('#pl5-toast');
       catsEl = ui.querySelector('#pl5-cats');
       routesEl = ui.querySelector('#pl5-routes');
+      routeHeadEl = ui.querySelector('#pl5-rhead');
+      legendEl = ui.querySelector('#pl5-legend');
+      legendBase = legendEl ? legendEl.innerHTML : '';
       quizEl = ui.querySelector('#pl5-quiz');
+      labelLayer = ui.querySelector('#pl5-labels');
+      routeLabelLayer = ui.querySelector('#pl5-route-labels');
       catsEl.innerHTML = '<button type="button" data-act="cat" data-cat="all">全部</button>' +
         CATS.map(function (c) { return '<button type="button" data-act="cat" data-cat="' + c.id + '">' + c.label + '</button>'; }).join('');
       ui.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
@@ -264,6 +398,7 @@
       else if (act === 'open-drawer') { state.drawerOpen = true; persist(); render(); }
       else if (act === 'close-drawer') { state.drawerOpen = false; persist(); render(); }
       else if (act === 'route') { openRoute(b.getAttribute('data-route')); }
+      else if (act === 'branch') { toggleBranch(b.getAttribute('data-branch')); }
       else if (act === 'node') { selectNode(b.getAttribute('data-node')); }
       else if (act === 'close-node') { closeNode(); }
       else if (act === 'locate') { locate(b.getAttribute('data-process')); }
@@ -272,8 +407,8 @@
       else if (act === 'quiz-retry') { resetQuiz(state.productId); renderQuiz(); }
       else if (act === 'quiz-route') {
         if (!state.productId) { toast('先选择一个产品'); return; }
-        var rs = D.routesForProduct(state.productId) || [];
-        if (!rs.length) { toast('该产品暂无已审核路线'); return; }
+        var rs = visibleRoutesOf(state.productId);
+        if (!rs.length) { toast('该产品的工艺路线尚未完成核验，暂不展示'); return; }
         var primary = rs.filter(function (r) { return r.kind === 'primary'; })[0] || rs[0];
         openRoute(primary.routeId);
       }
@@ -305,19 +440,104 @@
       }
     }
 
+    function routeKindLabel(kind) {
+      return kind === 'alternative' ? '替代' : kind === 'blend' ? '调合' : '主路线';
+    }
+    /* 路线按钮的统一角标：kind + 准入状态。draft 路线不会进入这里，
+       但 mixed（含 draft 工艺）必须显式标注，不能与全核验路线看起来一样。 */
+    function routeBadgeMarkup(r) {
+      var a = admissionOfRoute(r);
+      var kind = esc(routeKindLabel(r.kind));
+      if (a.presentation === 'mixed') {
+        return '<i class="is-pending">' + kind + ' · 含待核验环节</i>';
+      }
+      return '<i>' + kind + '</i>';
+    }
+
     function renderRoutes() {
       if (!routesEl) return;
       var p = product(state.productId);
-      if (!p || state.view !== 'route') { routesEl.hidden = true; routesEl.innerHTML = ''; return; }
-      var list = D.routesForProduct(p.productId);
+      if (!p || state.view !== 'route') {
+        routesEl.hidden = true; routesEl.innerHTML = '';
+        if (routeHeadEl) { routeHeadEl.hidden = true; routeHeadEl.innerHTML = ''; }
+        if (routeLabelLayer) routeLabelLayer.hidden = true;
+        if (legendEl && legendBase) legendEl.innerHTML = legendBase;
+        return;
+      }
+      var list = visibleRoutesOf(p.productId);
       routesEl.hidden = false;
+      var current = state.routeId ? D.getRoute(state.routeId) : null;
+      var branchChips = '';
+      if (current && (current.branches || []).length > 1) {
+        var hiddenMap = hiddenBranches[current.routeId] || {};
+        branchChips = '<span class="pl5-routes__sep" aria-hidden="true"></span><span class="pl5-routes__label">支路</span>' +
+          '<button type="button" class="pl5-rbranch' + (Object.keys(hiddenMap).length ? '' : ' is-on') + '" data-act="branch" data-branch="">全部</button>' +
+          current.branches.map(function (b, i) {
+            var off = !!hiddenMap[b.branchId];
+            return '<button type="button" class="pl5-rbranch' + (off ? ' is-off' : '') + '" data-act="branch" data-branch="' + esc(b.branchId) + '" title="' + esc(off ? '展开' : '折叠') + ' ' + esc(b.label || b.branchId) + '">' +
+              String.fromCharCode(65 + i) + ' · ' + esc(b.label || b.branchId) + '</button>';
+          }).join('');
+      }
+      if (legendEl) {
+        legendEl.innerHTML = '<b class="pl5-legend__title">路线图例</b>' +
+          '<span><i class="dot" style="background:#9db8c8"></i>原料</span>' +
+          '<span><i class="dot" style="background:#8fb6ad"></i>馏分</span>' +
+          '<span><i class="dot" style="background:#7fb8c9"></i>工艺</span>' +
+          '<span><i class="dot" style="background:#c2a6cf"></i>中间体</span>' +
+          '<span><i class="dot" style="background:#e0b268"></i>产品</span>' +
+          '<span><i class="line" style="background:#b7c9d4"></i>主路线</span>' +
+          '<span><i class="line line--alt"></i>替代/待核验</span>' +
+          '<span><i class="line line--teach"></i>副产/教学关系</span>';
+      }
       routesEl.innerHTML = '<span class="pl5-routes__label">典型路线</span>' +
         list.map(function (r) {
           return '<button type="button" data-act="route" data-route="' + esc(r.routeId) + '"' +
             (r.routeId === state.routeId ? ' class="is-on"' : '') + '>' +
-            esc(r.name) + '<i>' + (r.kind === 'alternative' ? '替代' : r.kind === 'blend' ? '调合' : '主路线') + '</i></button>';
-        }).join('') +
+            esc(r.name) + routeBadgeMarkup(r) + '</button>';
+        }).join('') + branchChips +
         '<button type="button" class="pl5-routes__back" data-act="overview">← 返回全景</button>';
+
+      if (routeHeadEl && current) {
+        var adm = admissionOfRoute(current);
+        var nodeCount = Object.keys(routeNodes).length;
+        var edgeCount = routeEdges.length;
+        routeHeadEl.hidden = false;
+        routeHeadEl.innerHTML = '<div class="pl5-rhead__eyebrow">ROUTE · ' + esc(p.name) + '</div>' +
+          '<div class="pl5-rhead__title"><b>' + esc(current.name) + '</b><span>' + esc(routeKindLabel(current.kind)) + '</span></div>' +
+          '<p class="pl5-rhead__summary">' + esc(current.summary || '') + '</p>' +
+          '<div class="pl5-rhead__meta">' +
+            '<span>' + nodeCount + ' 节点 · ' + edgeCount + ' 条关系 · ' + ((current.branches || []).length) + ' 支路</span>' +
+            (adm.presentation === 'mixed'
+              ? '<em class="is-pending">含待核验环节 · ' + adm.pendingProcessIds.length + ' 个工艺</em>'
+              : '<em class="is-formal">' + (current.reviewStatus === 'source_verified' ? '来源已核验' : '审核准入') + '</em>') +
+            '<span class="pl5-rhead__hint">点击节点看输入输出与作用；支路可折叠</span>' +
+          '</div>';
+      }
+    }
+
+    function toggleBranch(branchId) {
+      var r = state.routeId ? D.getRoute(state.routeId) : null;
+      if (!r || (r.branches || []).length < 2) { toast('当前路线只有一条支路'); return; }
+      if (!hiddenBranches[r.routeId]) hiddenBranches[r.routeId] = {};
+      if (!branchId) {
+        hiddenBranches[r.routeId] = {};
+        toast('已显示全部支路');
+      } else {
+        if (hiddenBranches[r.routeId][branchId]) delete hiddenBranches[r.routeId][branchId];
+        else hiddenBranches[r.routeId][branchId] = true;
+        var visible = (r.branches || []).filter(function (b) { return !hiddenBranches[r.routeId][b.branchId]; });
+        if (!visible.length) {
+          delete hiddenBranches[r.routeId][branchId];
+          toast('至少保留一条支路；已恢复该支路');
+        }
+      }
+      buildRoute();
+      if (state.nodeId && !routeNodes[state.nodeId]) closeNode();
+      paintSelection();
+      renderRoutes();
+      applyLabels();
+      renderNodeCard();
+      frameRoute(650);
     }
 
     function resetQuiz(pid) {
@@ -414,10 +634,11 @@
           }).join('') + '</div>';
         return;
       }
-      var routes = D.routesForProduct(p.productId);
+      var routes = visibleRoutesOf(p.productId);
+      var allRoutes = D.routesForProduct(p.productId);
+      var hiddenRouteCount = allRoutes.length - routes.length;
       var allFacts = D.factsFor('product', p.productId);
       var verifiedFacts = allFacts.filter(function (f) { return f.reviewStatus === 'source_verified'; });
-      var draftCount = allFacts.length - verifiedFacts.length;
       function textsOf(type) {
         return verifiedFacts.filter(function (f) { return f.factType === type; }).map(function (f) { return f.factText; });
       }
@@ -427,6 +648,7 @@
       var srcMap = {};
       verifiedFacts.forEach(function (f) { (f.sourceRefs || []).forEach(function (sid) { if (!srcMap[sid]) srcMap[sid] = D.getSource(sid); }); });
       var sources = Object.keys(srcMap).map(function (k) { return srcMap[k]; }).filter(Boolean);
+      /* 定位入口只列“已准入路线里的、已核验映射的”工艺，避免把 draft 工艺也挂上定位按钮。 */
       var locatables = [];
       routes.forEach(function (r) {
         (r.edgeIds || []).forEach(function (eid) {
@@ -434,6 +656,8 @@
           if (!e) return;
           var pid = e.to.indexOf('n_p_') === 0 ? e.to.slice(2) : null;
           if (!pid) return;
+          var pr = processInfo(pid);
+          if (!isProcessFormal(pr)) return;
           var m = D.getDeviceMapping(pid);
           if (m && m.locatable && !locatables.some(function (x) { return x.processId === pid; })) locatables.push({ processId: pid, mapping: m });
         });
@@ -446,9 +670,20 @@
           : '<p class="pl5-def pl5-muted">该产品的简介尚未完成来源核验，暂不展示。</p>') +
         (charLines.length ? '<div class="pl5-sec"><h3>基本特点</h3><ul>' + charLines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
         (useLines.length ? '<div class="pl5-sec"><h3>主要用途</h3><div class="pl5-tags">' + useLines.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>' : '') +
-        '<div class="pl5-sec"><h3>典型工艺路线</h3><div class="pl5-routelist">' + routes.map(function (r) {
-          return '<button type="button" data-act="route" data-route="' + esc(r.routeId) + '"><b>' + esc(r.name) + '</b><em>' + (r.kind === 'alternative' ? '替代' : r.kind === 'blend' ? '调合' : '主路线') + ' · ' + (r.branches || []).length + ' 分支</em></button>';
-        }).join('') + '</div></div>' +
+        '<div class="pl5-sec"><h3>典型工艺路线</h3><div class="pl5-routelist">' +
+        (routes.length
+          ? routes.map(function (r) {
+              var a = admissionOfRoute(r);
+              return '<button type="button" data-act="route" data-route="' + esc(r.routeId) + '"><b>' + esc(r.name) + '</b><em>' +
+                routeKindLabel(r.kind) + ' · ' + (r.branches || []).length + ' 分支' +
+                (a.presentation === 'mixed' ? ' · 含 ' + a.pendingProcessIds.length + ' 个待核验环节' : '') +
+                '</em></button>';
+            }).join('')
+          : '<p class="pl5-muted">该产品的工艺路线尚未完成来源核验，暂不展示。</p>') +
+        (hiddenRouteCount > 0
+          ? '<p class="pl5-muted">另有 ' + hiddenRouteCount + ' 条路线因审核状态未达标，未列入正式路线。</p>'
+          : '') +
+        '</div></div>' +
         (locatables.length ? '<div class="pl5-sec"><h3>工艺定位</h3><div class="pl5-locate">' + locatables.map(function (x) {
           return '<button type="button" data-act="locate" data-process="' + esc(x.processId) + '">前往 04 炼化定位 ' + esc(x.mapping.deviceLabel || x.processId) + '</button>';
         }).join('') + '</div></div>' : '') +
@@ -461,30 +696,90 @@
 
     function renderNodeCard() {
       if (!nodeEl) return;
-      var pid = state.nodeId ? state.nodeId.replace(/^n_/, '') : '';
-      var pr = state.nodeId ? processInfo(pid) : null;
-      if (!pr) { nodeEl.hidden = true; nodeEl.innerHTML = ''; if (ui) ui.classList.remove('is-node'); return; }
-      var node = D.getNode(state.nodeId);
-      var facts = D.factsFor('process', pr.processId).filter(function (f) { return f.reviewStatus === 'source_verified'; }).slice(0, 3);
+      var node = state.nodeId ? D.getNode(state.nodeId) : null;
+      if (!node) {
+        nodeEl.hidden = true;
+        nodeEl.innerHTML = '';
+        nodeEl.classList.remove('is-pending');
+        if (ui) ui.classList.remove('is-node');
+        return;
+      }
+
+      var isProcess = node.nodeType === 'process';
+      var currentRoute = state.routeId ? D.getRoute(state.routeId) : null;
+      var isEndProduct = node.nodeType === 'product' && !!(currentRoute && currentRoute.productId === node.productId);
+      var pr = isProcess && node.processId ? processInfo(node.processId) : null;
+      var adm = pr ? admissionOfProcess(pr) : null;
+      var formal = isProcess ? !!(adm && adm.formal) : true;
+      var typeLabel = NODE_TYPE_LABEL[node.nodeType] || node.nodeType || '节点';
+      var ins = [];
+      var outs = [];
+      routeEdges.forEach(function (rec) {
+        if (!rec.edge) return;
+        if (rec.edge.to === state.nodeId && ins.indexOf(rec.edge.from) < 0) ins.push(rec.edge.from);
+        if (rec.edge.from === state.nodeId && outs.indexOf(rec.edge.to) < 0) outs.push(rec.edge.to);
+      });
+      var facts = [];
+      if (isProcess && formal) {
+        facts = D.factsFor('process', pr.processId).filter(function (f) { return f.reviewStatus === 'source_verified'; }).slice(0, 3);
+      } else if (node.nodeType === 'product' && node.productId) {
+        facts = D.factsFor('product', node.productId).filter(function (f) { return f.reviewStatus === 'source_verified'; }).slice(0, 3);
+      }
       var srcMap = {};
       facts.forEach(function (f) { (f.sourceRefs || []).forEach(function (sid) { if (!srcMap[sid]) srcMap[sid] = D.getSource(sid); }); });
       var sources = Object.keys(srcMap).map(function (k) { return srcMap[k]; }).filter(Boolean);
-      var ins = (node && node.inputs) || (pr.inputs || []);
-      var outs = (node && node.outputs) || (pr.outputs || []);
-      var m = D.getDeviceMapping(pr.processId);
+      var m = (isProcess && formal) ? D.getDeviceMapping(pr.processId) : null;
+
       nodeEl.hidden = false;
       if (ui) ui.classList.add('is-node');
-      nodeEl.innerHTML = '<div class="pl5-node__head"><div><span class="pl5-eyebrow">工艺节点</span><b>' + esc(pr.name) + '</b></div><button type="button" class="pl5-x" data-act="close-node" aria-label="关闭">×</button></div>' +
-        '<p class="pl5-def">' + esc(pr.description || '') + '</p>' +
+      nodeEl.classList.toggle('is-pending', isProcess && !formal);
+      nodeEl.innerHTML = '<div class="pl5-node__head"><div><span class="pl5-eyebrow">' +
+        esc(typeLabel) + (isProcess && !formal ? ' · 待核验' : '') +
+        '</span><b>' + esc(nodeLabel(state.nodeId)) + '</b></div>' +
+        '<button type="button" class="pl5-x" data-act="close-node" aria-label="关闭">×</button></div>' +
+        (isProcess
+          ? (formal
+            ? '<p class="pl5-def">' + esc(pr.description || '') + '</p>'
+            : '<p class="pl5-def pl5-muted">该工艺说明尚未完成来源核验，暂不作为正式知识展示。这里只保留它在链路中的位置。</p>')
+          : '<p class="pl5-def">' + (node.nodeType === 'blend'
+            ? '调合节点：多条已审核的组分物流在此汇入，经调合工序形成产品。'
+            : node.nodeType === 'product'
+              ? (isEndProduct
+                ? '产品节点：本路线在已审核口径下的终点。点击“返回产品”可查看该产品的完整说明。'
+                : '该产品在本路线中作为联产/副产节点出现，不是本路线的终点；它另有自己的产品路线。')
+              : '物料/馏分节点：表示本路线中该物流的位置与上下关系，不单独构成工艺说明。') + '</p>') +
         '<div class="pl5-io"><div><span>输入</span><b>' + (ins.length ? ins.map(nodeLabel).join('、') : '—') + '</b></div><div><span>输出</span><b>' + (outs.length ? outs.map(nodeLabel).join('、') : '—') + '</b></div></div>' +
-        '<div class="pl5-sec"><h3>当前路线中的作用</h3><p class="pl5-muted">' + esc(routeRoleText(pr.processId)) + '</p></div>' +
+        '<div class="pl5-sec"><h3>当前路线中的作用</h3><p class="pl5-muted">' + esc(isProcess ? routeRoleText(pr.processId) : routeRoleForNode(node)) + '</p></div>' +
         (m && m.locatable
           ? '<div class="pl5-sec"><h3>三维定位</h3><div class="pl5-locate"><button type="button" data-act="locate" data-process="' + esc(pr.processId) + '">前往 04 炼化定位 ' + esc(m.deviceLabel || '') + '</button></div></div>'
-          : '') +
+          : (isProcess && formal ? '<p class="pl5-muted">当前工艺节点无已审核的三维设备定位。</p>' : '')) +
         (facts.length ? '<div class="pl5-sec"><h3>可核验事实</h3><ul class="pl5-facts">' + facts.map(function (f) {
           return '<li>' + esc(f.factText) + '<a href="' + esc((D.getSource(f.sourceRefs[0]) || {}).url || '#') + '" target="_blank" rel="noreferrer">来源</a></li>';
         }).join('') + '</ul><p class="pl5-muted">' + (sources.length ? '已绑定 ' + sources.length + ' 个来源' : '') + '</p></div>' : '');
     }
+
+    function routeRoleForNode(node) {
+      var r = state.routeId ? D.getRoute(state.routeId) : null;
+      if (!r) return '当前没有选中路线。';
+      var branchIndex = -1;
+      (r.branches || []).forEach(function (b, i) {
+        (b.edges || []).forEach(function (eid) {
+          var e = edgeById(eid);
+          if (e && (e.from === node.nodeId || e.to === node.nodeId)) branchIndex = i;
+        });
+      });
+      var inRoute = false;
+      routeEdges.forEach(function (rec) { if (rec.edge && (rec.edge.from === node.nodeId || rec.edge.to === node.nodeId)) inRoute = true; });
+      if (!inRoute) return '该节点在当前筛选后的路线中不可见，请展开对应分支。';
+      if (node.nodeType === 'blend') return '位于路线「' + r.name + '」的调合汇合段。';
+      if (node.nodeType === 'product') {
+        return r.productId === node.productId
+          ? '位于路线「' + r.name + '」的终点。'
+          : '在本路线中作为联产/副产物流出现，不是路线终点；该产品另有自己的产品路线。';
+      }
+      return '位于路线「' + r.name + '」' + (branchIndex >= 0 ? '第 ' + (branchIndex + 1) + ' 条分支' : '的共享/汇合段') + '，是已审核链路中的物流节点。';
+    }
+
 
     function nodeLabel(id) {
       var n = D.getNode(id);
@@ -524,22 +819,57 @@
       zoomFocus.copy(toT);
       fly(to, toT, dur || 1100);
     }
-    function frameRoute(dur) {
-      if (!routeNodes || !Object.keys(routeNodes).length) return;
-      var box = new THREE.Box3();
+
+    /* 路线取景的纯几何计算集中在模块外层的 computeRouteFrame()，便于直接测试边界。 */
+    function frameRouteWith(fovDeg, aspectOverride, near, dur) {
+      if (!routeNodes || !Object.keys(routeNodes).length) return null;
+      var pts = [];
       Object.keys(routeNodes).forEach(function (id) {
-        var p = routeNodes[id].pos.clone().add(anchor);
-        box.expandByPoint(p);
+        var rn = routeNodes[id];
+        if (rn && rn.pos) pts.push(rn.pos.clone().add(anchor));
       });
-      var c = box.getCenter(new THREE.Vector3());
-      var size = box.getSize(new THREE.Vector3());
+      var aspect = aspectOverride;
+      if (!(isFinite(aspect) && aspect > 0)) {
+        aspect = (stage.viewport && stage.viewport.clientWidth && stage.viewport.clientHeight)
+          ? stage.viewport.clientWidth / stage.viewport.clientHeight
+          : 1;
+      }
+      var frame = computeRouteFrame(pts, fovDeg, aspect, near);
+      if (!frame) return null;
+      var c = new THREE.Vector3(frame.center.x, frame.center.y + 2.4, frame.center.z);
       zoomFocus.copy(c);
-      var fov = (cam.fov || 42) * Math.PI / 180;
-      var span = Math.max(size.x, size.y, size.z * 0.85, 12);
-      var dist = (span / (2 * Math.tan(fov / 2))) * 1.35 + 6;
-      var dir = new THREE.Vector3(0.18, 0.72, 1).normalize();
-      var to = c.clone().add(dir.multiplyScalar(dist));
+      /* 路线图是横向流程：稍微压低机位、拉近取景，避免 8 条以上支路缩成一条细线。
+         只影响路线视图，不改变概览/挑战相机策略。 */
+      var dir = new THREE.Vector3(0.08, 0.30, 1).normalize();
+      var to = c.clone().add(dir.multiplyScalar(frame.dist * 0.44));
+      var from = camera.position.clone();
       fly(to, c, dur || 1000);
+      /* 某些进入路径中 ctx.fly 会被场景状态取消；路线视图必须能看见节点，
+         因此在短暂等待后若镜头仍停在原位，直接用同一取景结果兜底。 */
+      if (state.view === 'route' && !state.nodeId && typeof setTimeout === 'function') {
+        setTimeout(function () {
+          if (state.view !== 'route' || state.nodeId) return;
+          if (camera.position.distanceTo(from) < 0.08) {
+            camera.position.copy(to);
+            camera.lookAt(c);
+            zoomFocus.copy(c);
+            render();
+          }
+          updateRouteLabels();
+        }, 180);
+      }
+      if (typeof setTimeout === 'function') {
+        setTimeout(function () {
+          if (state.view === 'route') updateRouteLabels();
+        }, (dur || 1000) + 160);
+      }
+      return frame;
+    }
+
+    function frameRoute(dur) {
+      /* camera 是本模块顶部由 ctx.getCamera() 取得的实际相机；fov/near 必须从它读取，
+         不能引用其它函数内的局部变量（曾因此抛 ReferenceError 导致路线取景中断）。 */
+      return frameRouteWith(camera ? camera.fov : null, null, camera ? camera.near : null, dur);
     }
 
     /* ---------- 概览构建 ---------- */
@@ -551,7 +881,27 @@
       startLod();
     }
 
+    /* 产品展品视觉库：只创建一次共享材质/几何，跟随本模块生命周期释放。
+      视觉缺失时退回原有球体，不影响全景、拾取与详情。 */
+    function ensureProductVisuals() {
+      if (visualsLib) return visualsLib;
+      if (!global.ProductVisuals) return null;
+      try {
+        visualsLib = global.ProductVisuals.createLibrary(stage.renderer || null);
+      } catch (err) {
+        console.warn('[product-lineage] 产品视觉库初始化失败，退回球体：', err);
+        visualsLib = null;
+      }
+      return visualsLib;
+    }
+
     function buildOverview() {
+      /* 展品区补一盏中性环境光：L5 原场景偏暗，14 件产品需要能看清轮廓；
+         只作用于 OV，不改变 L4/路线视图的既有灯光。 */
+      var productFill = new THREE.HemisphereLight(0xeaf3f4, 0x141b1e, 0.72);
+      productFill.position.set(0, 9, 0);
+      OV.add(productFill);
+
       CATS.forEach(function (cat, i) {
         var z = i * 3.4 - 6.8;
         var slabMat = new THREE.MeshStandardMaterial({ color: 0x141b1f, roughness: 0.95, metalness: 0.05 });
@@ -599,31 +949,76 @@
       OV.add(hubProxy);
       decorPickables.push(hubProxy);
 
-      /* 产品节点 */
+      /* 产品节点：优先使用 14 种产品视觉；缺失时退回原球体，身份与拾取代理不变。 */
+      var pvLib = ensureProductVisuals();
       CATS.forEach(function (cat) {
         var items = D.products.filter(function (p) { return p.category === cat.id; });
         items.forEach(function (p, idx) {
           var z = laneInfo.filter(function (l) { return l.cat.id === cat.id; })[0].z;
           var x = -7.4 + idx * 3.35;
-          var mat = new THREE.MeshStandardMaterial({ color: cat.color, emissive: cat.color, emissiveIntensity: 0.22, roughness: 0.45, metalness: 0.25 });
-          var mesh = new THREE.Mesh(GEO.node, mat);
-          mesh.position.set(x, 1.05, z);
-          mesh.userData.productId = p.productId;
-          OV.add(mesh);
+          var built = pvLib ? global.ProductVisuals.build(p.productId, pvLib) : null;
+          var group = new THREE.Group();
+          group.position.set(x, 0, z);
+          group.scale.setScalar(2.2);
+          group.userData.productId = p.productId;
+          OV.add(group);
+
+          var content = null;
+          var fallback = !built || !built.group;
+          if (!fallback) {
+            content = built.group;
+            content.position.y = 0.13;
+            content.userData.productId = p.productId;
+            group.add(content);
+          } else {
+            var mat = new THREE.MeshStandardMaterial({ color: cat.color, emissive: cat.color, emissiveIntensity: 0.22, roughness: 0.45, metalness: 0.25 });
+            content = new THREE.Mesh(GEO.node, mat);
+            content.position.set(0, 1.05, 0);
+            content.userData.productId = p.productId;
+            group.add(content);
+          }
+
+          var base = null;
+          if (pvLib && pvLib.geometries && pvLib.geometries.productBase && pvLib.materials && pvLib.materials.productBase) {
+            base = new THREE.Mesh(pvLib.geometries.productBase, pvLib.materials.productBase);
+            base.position.y = 0.05;
+            base.userData.productId = p.productId;
+            group.add(base);
+          }
+
           var pRing = new THREE.Mesh(GEO.ring, new THREE.MeshStandardMaterial({ color: 0x2a2f2c, emissive: catsById(cat.id).color, emissiveIntensity: 0, roughness: 0.5 }));
           pRing.rotation.x = Math.PI / 2;
           pRing.position.set(x, 0.14, z);
+          pRing.scale.set(1.75, 1, 1.75);
           OV.add(pRing);
-          var lb = label(p.name, '#dce7ec', [1.9, 0.48, 1]);
-          lb.position.set(x, 2.3, z);
-          lb.visible = false;
-          OV.add(lb);
+
+          var shortName = global.ProductVisuals && global.ProductVisuals.shortFor ? global.ProductVisuals.shortFor(p.productId) : '';
+          var tagText = global.ProductVisuals && global.ProductVisuals.tagFor ? global.ProductVisuals.tagFor(p.productId) : '';
+          /* 标签不进入 3D 精灵层：14 件产品在概览视角下间距有限，精灵会互相压字。
+             改用 DOM 标签层 + 投影定位，字体稳定在 9–10px，且点击标签等同点击展品。 */
+          var labelEl = document.createElement('button');
+          labelEl.type = 'button';
+          labelEl.className = 'pl5-plabel';
+          labelEl.setAttribute('data-act', 'product');
+          labelEl.setAttribute('data-product', p.productId);
+          labelEl.innerHTML = '<b>' + esc(shortName || p.name) + '</b>' +
+            (tagText ? '<span>' + esc(tagText) + '</span>' : '');
+          labelEl.title = p.name + (tagText ? ' · ' + tagText : '');
+          if (labelLayer) labelLayer.appendChild(labelEl);
+          var labelItem = { el: labelEl, id: p.productId, anchorY: 1.9 };
+          labelItems.push(labelItem);
+
           var proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
           proxy.position.set(x, 1.05, z);
+          proxy.scale.set(1.15, 1.3, 1.15);
           proxy.userData.productId = p.productId;
           OV.add(proxy);
           productPickables.push(proxy);
-          productNodes[p.productId] = { mesh: mesh, ring: pRing, label: lb, base: cat.color, proxy: proxy, cat: cat.id };
+          productNodes[p.productId] = {
+            root: group, mesh: content, baseMesh: base, ring: pRing,
+            label: labelEl, tag: null, labelItem: labelItem, base: cat.color, proxy: proxy, cat: cat.id,
+            visual: !fallback, fallback: fallback, baseScale: built && built.scale ? built.scale : 1
+          };
         });
       });
 
@@ -685,112 +1080,434 @@
     }
 
     /* ---------- 路线构建 ---------- */
+    function ensureRouteGeo() {
+      if (routeGeo) return routeGeo;
+      routeGeo = {
+        box: new THREE.BoxGeometry(1, 1, 1),
+        cyl: new THREE.CylinderGeometry(1, 1, 1, 18),
+        cyl2: new THREE.CylinderGeometry(0.78, 1, 1, 18),
+        sphere: new THREE.SphereGeometry(1, 16, 10),
+        cone: new THREE.ConeGeometry(1, 1, 14),
+        octa: new THREE.OctahedronGeometry(1, 0),
+        disc: new THREE.CylinderGeometry(1, 1, 0.06, 20),
+        torus: new THREE.TorusGeometry(1, 0.055, 6, 22),
+        ring: new THREE.TorusGeometry(0.72, 0.035, 6, 24)
+      };
+      Object.keys(routeGeo).forEach(function (k) { hostSharedGeometry(routeGeo[k]); });
+      return routeGeo;
+    }
+
+    function routeMat(color, opts) {
+      opts = opts || {};
+      return new THREE.MeshStandardMaterial({
+        color: color,
+        emissive: opts.emissive != null ? opts.emissive : color,
+        emissiveIntensity: opts.emissiveIntensity != null ? opts.emissiveIntensity : 0.14,
+        roughness: opts.roughness != null ? opts.roughness : 0.52,
+        metalness: opts.metalness != null ? opts.metalness : 0.22,
+        transparent: !!opts.transparent,
+        opacity: opts.opacity != null ? opts.opacity : 1,
+        depthWrite: opts.depthWrite !== false
+      });
+    }
+
+    function routeMesh(parent, geo, mat, x, y, z, sx, sy, sz, rx, ry, rz) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x || 0, y || 0, z || 0);
+      m.scale.set(sx != null ? sx : 1, sy != null ? sy : 1, sz != null ? sz : 1);
+      if (rx) m.rotation.x = rx;
+      if (ry) m.rotation.y = ry;
+      if (rz) m.rotation.z = rz;
+      parent.add(m);
+      return m;
+    }
+
+    /* 每种节点用可辨识的轮廓；颜色只做类型辅助，工艺装置保留金属色。 */
+    function buildRouteNodeVisual(node, pos, pending) {
+      var geo = ensureRouteGeo();
+      var root = new THREE.Group();
+      root.position.copy(pos);
+      root.userData.nodeId = node.nodeId;
+      var type = node.nodeType;
+      var typeColor = NODE_COLOR[type] || 0x9aa7ad;
+      var mainColor = pending ? 0x687176 : typeColor;
+      var metal = routeMat(mainColor, { emissiveIntensity: pending ? 0.05 : 0.14, roughness: 0.5 });
+      var metalDark = routeMat(0x303a3e, { emissive: 0x11191c, emissiveIntensity: 0.05, roughness: 0.68 });
+      var accent = routeMat(typeColor, { emissiveIntensity: pending ? 0.04 : 0.3, roughness: 0.4, metalness: 0.32 });
+      var glass = routeMat(typeColor, { emissiveIntensity: 0.08, transparent: true, opacity: 0.58, roughness: 0.28, metalness: 0.1 });
+      var dark = routeMat(0x1a2427, { emissive: 0x0a1012, emissiveIntensity: 0.03, roughness: 0.8, metalness: 0.1 });
+      var body = new THREE.Group();
+      root.add(body);
+
+      /* 统一低矮底座 + 类型细圈，不能把产品本体染成分类色。 */
+      routeMesh(root, geo.disc, dark, 0, -0.62, 0, 0.62, 0.06, 0.62);
+      routeMesh(root, geo.torus, accent, 0, -0.55, 0, 0.58, 0.58, 0.58, Math.PI / 2, 0, 0);
+
+      if (type === 'feedstock') {
+        routeMesh(body, geo.cyl2, metal, 0, -0.28, 0, 0.32, 0.56, 0.32);
+        routeMesh(body, geo.sphere, metalDark, 0, 0.02, 0, 0.31, 0.15, 0.31);
+        routeMesh(body, geo.cyl, dark, 0.34, -0.18, 0, 0.06, 0.28, 0.06, 0, 0, Math.PI / 2);
+        routeMesh(body, geo.disc, accent, 0.41, -0.18, 0, 0.1, 0.06, 0.1, 0, 0, Math.PI / 2);
+      } else if (type === 'fraction') {
+        routeMesh(body, geo.cyl2, glass, 0, -0.26, 0, 0.3, 0.2, 0.3);
+        routeMesh(body, geo.cyl2, glass, 0, -0.02, 0, 0.27, 0.2, 0.27);
+        routeMesh(body, geo.cyl2, glass, 0, 0.22, 0, 0.24, 0.2, 0.24);
+        routeMesh(body, geo.torus, accent, 0, -0.36, 0, 0.31, 0.31, 0.31, Math.PI / 2, 0, 0);
+        routeMesh(body, geo.disc, metalDark, 0, 0.34, 0, 0.23, 0.04, 0.23);
+      } else if (type === 'process') {
+        var cat = node.process ? node.process.category : '';
+        if (cat === 'blending') {
+          routeMesh(body, geo.cyl, metal, 0, -0.08, 0, 0.3, 0.82, 0.3, 0, 0, Math.PI / 2);
+          routeMesh(body, geo.cyl, dark, -0.25, 0.28, 0, 0.05, 0.32, 0.05);
+          routeMesh(body, geo.cyl, dark, 0, 0.3, 0, 0.05, 0.34, 0.05);
+          routeMesh(body, geo.cyl, dark, 0.25, 0.28, 0, 0.05, 0.32, 0.05);
+        } else if (cat === 'conversion') {
+          routeMesh(body, geo.cyl, metal, -0.08, -0.02, 0, 0.24, 0.9, 0.24);
+          routeMesh(body, geo.cyl, metalDark, 0.28, -0.24, 0, 0.2, 0.34, 0.2);
+          routeMesh(body, geo.sphere, metalDark, 0.28, 0.02, 0, 0.2, 0.14, 0.2);
+          routeMesh(body, geo.cone, routeMat(0xd87945, { emissive: 0xd87945, emissiveIntensity: 0.55 }), 0.28, 0.3, 0, 0.12, 0.28, 0.12);
+          routeMesh(body, geo.cyl, accent, -0.08, 0.5, 0, 0.18, 0.1, 0.18);
+        } else if (cat === 'treatment') {
+          routeMesh(body, geo.cyl, metal, 0, -0.16, 0, 0.28, 0.52, 0.28);
+          routeMesh(body, geo.sphere, metalDark, 0, 0.16, 0, 0.28, 0.16, 0.28);
+          routeMesh(body, geo.cyl, accent, -0.24, -0.02, 0, 0.06, 0.4, 0.06);
+          routeMesh(body, geo.cyl, accent, 0.24, -0.02, 0, 0.06, 0.4, 0.06);
+        } else if (cat === 'polymerization' || cat === 'petrochemical' || cat === 'fiber') {
+          routeMesh(body, geo.sphere, metal, 0, -0.02, 0, 0.3, 0.32, 0.3);
+          routeMesh(body, geo.cyl, metalDark, 0.28, 0.2, 0, 0.08, 0.46, 0.08);
+          routeMesh(body, geo.cyl, accent, -0.28, 0.08, 0, 0.07, 0.36, 0.07);
+        } else {
+          routeMesh(body, geo.cyl, metal, 0, -0.06, 0, 0.23, 0.9, 0.23);
+          routeMesh(body, geo.cyl, metal, 0.26, -0.2, 0, 0.14, 0.56, 0.14);
+          routeMesh(body, geo.cyl, metalDark, 0.26, 0.13, 0, 0.13, 0.12, 0.13);
+          routeMesh(body, geo.cyl, accent, 0.26, 0.3, 0, 0.12, 0.1, 0.12);
+        }
+      } else if (type === 'intermediate') {
+        routeMesh(body, geo.cyl2, metalDark, 0, -0.2, 0, 0.26, 0.5, 0.26);
+        routeMesh(body, geo.torus, accent, 0, -0.02, 0, 0.25, 0.25, 0.25, Math.PI / 2, 0, 0);
+        routeMesh(body, geo.disc, metal, 0, 0.12, 0, 0.23, 0.06, 0.23);
+        routeMesh(body, geo.torus, metalDark, 0.24, 0.02, 0, 0.12, 0.12, 0.12, 0, Math.PI / 2, 0);
+      } else if (type === 'blend') {
+        routeMesh(body, geo.cyl, metal, 0, -0.04, 0, 0.32, 0.92, 0.32, 0, 0, Math.PI / 2);
+        routeMesh(body, geo.cyl, dark, -0.28, 0.28, 0, 0.06, 0.36, 0.06);
+        routeMesh(body, geo.cyl, dark, 0, 0.3, 0, 0.06, 0.36, 0.06);
+        routeMesh(body, geo.cyl, dark, 0.28, 0.28, 0, 0.06, 0.36, 0.06);
+        routeMesh(body, geo.torus, accent, 0, 0.34, 0, 0.34, 0.34, 0.34, Math.PI / 2, 0, 0);
+      } else if (type === 'product') {
+        routeMesh(body, geo.disc, metalDark, 0, -0.34, 0, 0.36, 0.06, 0.36);
+        routeMesh(body, geo.octa, accent, 0, 0.02, 0, 0.29, 0.34, 0.29);
+        routeMesh(body, geo.torus, metal, 0, 0.34, 0, 0.2, 0.2, 0.2, Math.PI / 2, 0, 0);
+      } else {
+        routeMesh(body, geo.sphere, metal, 0, 0, 0, 0.3, 0.3, 0.3);
+      }
+
+      /* 待核验环节在模型上也保留一个琥珀色小标，不能只靠卡片文字。 */
+      if (pending) {
+        routeMesh(root, geo.box, routeMat(0xc7904d, { emissive: 0xc7904d, emissiveIntensity: 0.28 }), 0, 0.78, 0, 0.1, 0.1, 0.1, 0, Math.PI / 4, 0);
+      }
+      var ringMat = new THREE.MeshStandardMaterial({ color: 0x2a2f2c, emissive: 0xd8a24a, emissiveIntensity: 0, roughness: 0.5 });
+      var ring = routeMesh(root, geo.ring, ringMat, 0, -0.49, 0, 1, 1, 1, Math.PI / 2, 0, 0);
+      var proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
+      proxy.scale.set(0.78, 1.25, 0.78);
+      proxy.userData.nodeId = node.nodeId;
+      proxy.userData.pending = pending;
+      root.add(proxy);
+      RT.add(root);
+      return { root: root, mesh: body, ring: ring, proxy: proxy, pos: pos, type: type, pending: pending, node: node };
+    }
+
+    function routeEdgeMaterial(relation, color, dashed) {
+      if (dashed) {
+        return new THREE.LineDashedMaterial({ color: color, dashSize: relation === 'alternative' ? 0.22 : 0.16, gapSize: 0.16, transparent: true, opacity: 0.92 });
+      }
+      return new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.92 });
+    }
+
+    function buildRouteEdge(rec, edge, points) {
+      var color = edge.relation === 'alternative' ? 0xd8a24a : edge.relation === 'blend_component' ? 0xc2a6cf : edge.relation === 'treatment' ? 0x8fb6ad : 0x4f7f92;
+      var dashed = edge.relation === 'alternative' || edge.relation === 'treatment' || edge.relation === 'blend_component';
+      var geom = new THREE.BufferGeometry().setFromPoints(points);
+      var mat = routeEdgeMaterial(edge.relation, color, dashed);
+      var line = new THREE.Line(geom, mat);
+      if (dashed) line.computeLineDistances();
+      line.userData.edgeId = edge.edgeId;
+      RT.add(line);
+      var last = points[points.length - 1];
+      var prev = points[points.length - 2];
+      var dir = last.clone().sub(prev).normalize();
+      var arrowMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.96 });
+      var arrow = new THREE.Mesh(ensureRouteGeo().cone, arrowMat);
+      arrow.scale.set(0.075, 0.18, 0.075);
+      arrow.position.copy(last.clone().addScaledVector(dir, -0.16));
+      arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      arrow.userData.edgeId = edge.edgeId;
+      RT.add(arrow);
+      rec.push({ edge: edge, line: line, mat: mat, arrow: arrow, arrowMat: arrowMat, points: points });
+    }
+
+    function routeShort(id) {
+      var node = D.getNode(id) || {};
+      var alias = {
+        n_vgo: '减压瓦斯油', n_treated_fcc_naphtha: '精制 FCC 汽油', n_fcc_naphtha: 'FCC 汽油',
+        n_gasoline_blend: '汽油调合池', n_pet: 'PET', n_synthetic_fiber: '聚酯纤维',
+        n_p_ethylene_oxide: '环氧乙烷', n_p_meg_synthesis: '乙二醇（MEG）'
+      };
+      return alias[id] || node.label || nodeLabel(id);
+    }
+
+    function buildRouteLabels(r, activeBranches) {
+      if (!routeLabelLayer) return;
+      routeLabelLayer.innerHTML = '';
+      routeLabelItems = [];
+      Object.keys(routeNodes).forEach(function (id) {
+        var rn = routeNodes[id];
+        var el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pl5-rlabel' + (rn.pending ? ' is-pending' : '') + (rn.type === 'product' ? ' is-product' : '');
+        el.setAttribute('data-act', 'node');
+        el.setAttribute('data-node', id);
+        el.setAttribute('title', (D.getNode(id) || {}).label || routeShort(id));
+        el.innerHTML = '<b>' + esc(routeShort(id)) + '</b><em>' + esc(NODE_TYPE_LABEL[rn.type] || rn.type) + '</em>';
+        routeLabelLayer.appendChild(el);
+        rn.labelEl = el;
+        var priority = state.nodeId === id ? 0 : rn.type === 'product' ? 1 : rn.type === 'blend' ? 2 : rn.type === 'process' ? 3 : 4;
+        routeLabelItems.push({ el: el, id: id, type: rn.type, anchorY: rn.pos.y + 1.02, priority: priority });
+      });
+      /* 泳道名是 DOM，不贴到 3D 平面上，避免透视后读不清。 */
+      activeBranches.forEach(function (b, i) {
+        var lane = routeLaneItems[i];
+        if (!lane) return;
+        var el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pl5-rlane' + (hiddenBranches[r.routeId] && hiddenBranches[r.routeId][b.branchId] ? ' is-off' : '');
+        el.setAttribute('data-act', 'branch');
+        el.setAttribute('data-branch', b.branchId);
+        el.setAttribute('title', '折叠/展开此支路');
+        el.innerHTML = '<i>' + String.fromCharCode(65 + i) + '</i><b>' + esc(b.label || b.branchId) + '</b><span>' + esc((b.edges || []).length + ' 段关系') + '</span>';
+        routeLabelLayer.appendChild(el);
+        lane.el = el;
+        lane.branch = b;
+      });
+      updateRouteLabels();
+    }
+
+    function clearRouteLabels() {
+      if (routeLabelLayer) routeLabelLayer.innerHTML = '';
+      routeLabelItems = [];
+      routeLaneItems = [];
+    }
+
+    function updateRouteLabels() {
+      if (!routeLabelLayer) return;
+      var show = state.view === 'route' && !!state.routeId && !!(ui && ui.classList.contains('is-route'));
+      routeLabelLayer.hidden = !show;
+      if (!show) return;
+      var rect = stage.viewport.getBoundingClientRect();
+      var placed = [];
+      routeLabelItems.sort(function (a, b) { return a.priority - b.priority; });
+      routeLabelItems.forEach(function (item) {
+        var rn = routeNodes[item.id];
+        if (!rn || !rn.root.visible) { item.el.hidden = true; return; }
+        /* 默认只保留工艺/调合/产品等“阅读锚点”标签；原料、馏分、中间体在点选后显示，
+           支路本身已由左侧 A/B/C 泳道签标识。这样 23 个节点不会压成一堵标签墙。 */
+        var keyNode = item.type === 'process' || item.type === 'blend' || item.type === 'product';
+        if (!keyNode && state.nodeId !== item.id) { item.el.hidden = true; return; }
+        routeLabelVec.set(rn.pos.x + anchor.x, item.anchorY + anchor.y, rn.pos.z + anchor.z);
+        routeLabelProjected.copy(routeLabelVec).project(camera);
+        if (routeLabelProjected.z > 1 || routeLabelProjected.z < -1) { item.el.hidden = true; return; }
+        var sx = (routeLabelProjected.x * 0.5 + 0.5) * rect.width;
+        var sy = (-routeLabelProjected.y * 0.5 + 0.5) * rect.height;
+        if (sx < -40 || sx > rect.width + 40 || sy < 42 || sy > rect.height - 20) { item.el.hidden = true; return; }
+        /* 顶部支路栏与路线签不叠压：把落在支路栏内的标签下移到图面，而不是隐藏。 */
+        if (sy < 350) sy = 350;
+        item.el.hidden = false;
+        var w = item.el.offsetWidth || 72;
+        var h = item.el.offsetHeight || 26;
+        var nodeX = sx;
+        var nodeY = (-((routeLabelProjected.y) * 0.5 + 0.5) * rect.height);
+        var candidates = [
+          [sx - w / 2, sy - h - 10],
+          [sx - w / 2, sy + 22],
+          [sx + 16, sy - h / 2],
+          [sx - w - 16, sy - h / 2]
+        ];
+        var best = null;
+        for (var ci = 0; ci < candidates.length; ci += 1) {
+          var x = Math.max(8, Math.min(rect.width - w - 8, candidates[ci][0]));
+          var y = Math.max(42, Math.min(rect.height - h - 12, candidates[ci][1]));
+          var box = { x: x, y: y, w: w, h: h };
+          var hit = placed.some(function (p) { return x < p.x + p.w + 4 && x + w + 4 > p.x && y < p.y + p.h + 4 && y + h + 4 > p.y; });
+          if (!hit) { best = box; break; }
+        }
+        if (!best && state.nodeId === item.id) best = { x: Math.max(8, sx - w / 2), y: Math.max(42, sy - h - 10), w: w, h: h };
+        if (!best) { item.el.hidden = true; return; }
+        item.el.style.left = Math.round(best.x) + 'px';
+        item.el.style.top = Math.round(best.y) + 'px';
+        item.el.classList.toggle('is-on', state.nodeId === item.id);
+        placed.push(best);
+      });
+      routeLaneItems.forEach(function (lane) {
+        if (!lane.el || !lane.el.isConnected) return;
+        var y = (lane.laneY - 0.9);
+        routeLabelVec.set(lane.minX - 1.3 + anchor.x, y + anchor.y, lane.laneZ + 0.1 + anchor.z);
+        routeLabelProjected.copy(routeLabelVec).project(camera);
+        if (routeLabelProjected.z > 1) { lane.el.hidden = true; return; }
+        var sx = (routeLabelProjected.x * 0.5 + 0.5) * rect.width;
+        var sy = (-routeLabelProjected.y * 0.5 + 0.5) * rect.height;
+        if (sy < 48 || sy > rect.height - 24) { lane.el.hidden = true; return; }
+        lane.el.hidden = false;
+        lane.el.style.left = Math.max(6, Math.round(sx - 96)) + 'px';
+        lane.el.style.top = Math.round(sy) + 'px';
+      });
+    }
+
     function buildRoute() {
       clearGroup(RT);
+      clearRouteLabels();
       nodePickables.length = 0;
       routeNodes = {};
+      routeEdges = [];
       routeLabels = [];
-      nodePickables = [];
       var r = state.routeId ? D.getRoute(state.routeId) : null;
       if (!r) return;
+      if (!hiddenBranches[r.routeId]) hiddenBranches[r.routeId] = {};
+      var branches = r.branches || [];
+      var activeBranches = branches.filter(function (b) { return !hiddenBranches[r.routeId][b.branchId]; });
+      if (!activeBranches.length) { hiddenBranches[r.routeId] = {}; activeBranches = branches.slice(); }
+      var activeEdges = [];
+      activeBranches.forEach(function (b) {
+        (b.edges || []).forEach(function (eid) {
+          if (activeEdges.indexOf(eid) < 0) activeEdges.push(eid);
+        });
+      });
+      (r.tailEdges || []).forEach(function (eid) { if (activeEdges.indexOf(eid) < 0) activeEdges.push(eid); });
+      if (!activeEdges.length) return;
 
       var nodeIds = {};
-      (r.edgeIds || []).forEach(function (eid) {
+      activeEdges.forEach(function (eid) {
         var e = EDGE[eid];
         if (!e) return;
         nodeIds[e.from] = true;
         nodeIds[e.to] = true;
       });
+      if (r.mergeNode) nodeIds[r.mergeNode] = true;
       var ids = Object.keys(nodeIds);
       var depth = {};
       ids.forEach(function (id) { depth[id] = 0; });
       for (var pass = 0; pass < ids.length; pass += 1) {
-        (r.edgeIds || []).forEach(function (eid) {
+        activeEdges.forEach(function (eid) {
           var e = EDGE[eid];
           if (!e) return;
           if (depth[e.to] < depth[e.from] + 1) depth[e.to] = depth[e.from] + 1;
         });
       }
+      var maxDepth = 0;
+      ids.forEach(function (id) { maxDepth = Math.max(maxDepth, depth[id]); });
 
-      /* 按分支出现顺序稳定排序，减少交叉 */
-      var order = {};
-      var n = 0;
-      (r.branches || []).forEach(function (b) {
+      var laneOf = {};
+      var branchLaneMap = {};
+      activeBranches.forEach(function (b, i) { branchLaneMap[b.branchId] = i; });
+      activeBranches.forEach(function (b, i) {
         (b.edges || []).forEach(function (eid) {
           var e = EDGE[eid];
           if (!e) return;
-          [e.from, e.to].forEach(function (id) { if (!(id in order)) order[id] = n++; });
+          if (!(e.from in laneOf)) laneOf[e.from] = i;
+          if (!(e.to in laneOf)) laneOf[e.to] = i;
         });
       });
+      var productLane = activeBranches.length;
+      if (r.mergeNode) laneOf[r.mergeNode] = productLane;
       (r.tailEdges || []).forEach(function (eid) {
         var e = EDGE[eid];
         if (!e) return;
-        [e.from, e.to].forEach(function (id) { if (!(id in order)) order[id] = n++; });
+        laneOf[e.from] = productLane;
+        laneOf[e.to] = productLane;
       });
-
-      var byDepth = {};
       ids.forEach(function (id) {
-        var d = depth[id];
-        (byDepth[d] = byDepth[d] || []).push(id);
-      });
-      Object.keys(byDepth).forEach(function (d) {
-        byDepth[d].sort(function (a, b) { return (order[a] || 0) - (order[b] || 0); });
+        var n = D.getNode(id);
+        if (n && n.nodeType === 'product') laneOf[id] = productLane;
       });
 
-      var maxDepth = Object.keys(byDepth).length - 1;
-      Object.keys(byDepth).forEach(function (d) {
-        var list = byDepth[d];
-        list.forEach(function (id, idx) {
-          var node = D.getNode(id);
-          if (!node) return;
-          var x = (Number(d) - maxDepth / 2) * 4.4;
-          var z = (idx - (list.length - 1) / 2) * 4.2;
-          var color = NODE_COLOR[node.nodeType] || 0x9aa7ad;
-          var mat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.18, roughness: 0.5, metalness: 0.2 });
-          var mesh = new THREE.Mesh(GEO.node, mat);
-          mesh.position.set(x, 1.05, z);
-          mesh.userData.nodeId = id;
-          RT.add(mesh);
-          var ringMat = new THREE.MeshStandardMaterial({ color: 0x2a2f2c, emissive: 0xd8a24a, emissiveIntensity: 0, roughness: 0.5 });
-          var ring = new THREE.Mesh(GEO.ring, ringMat);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.set(x, 0.14, z);
-          RT.add(ring);
-          var lb = label(nodeLabel(id), node.nodeType === 'product' ? '#efc684' : '#dcebf2', [3.0, 0.78, 1]);
-          lb.position.set(x, 3.5, z);
-          if (lb.material) { lb.material.depthTest = false; lb.material.depthWrite = false; }
-          lb.renderOrder = 12;
-          RT.add(lb);
-          routeLabels.push({ sprite: lb, id: id });
-          var proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
-          proxy.position.set(x, 1.05, z);
-          proxy.userData.nodeId = id;
-          RT.add(proxy);
-          nodePickables.push(proxy);
-          routeNodes[id] = { mesh: mesh, ring: ring, label: lb, pos: new THREE.Vector3(x, 1.05, z), type: node.nodeType };
-        });
+      var laneGap = 2.35;
+      var laneCenter = (productLane) / 2;
+      var xGap = 2.7;
+      var laneStrips = {};
+      var minX = 0;
+      activeBranches.forEach(function (b, i) {
+        laneStrips[i] = { lane: i, laneY: (i - laneCenter) * laneGap, laneZ: i * 0.24, minX: 0 };
+      });
+      Object.keys(laneOf).forEach(function (id) {
+        var lane = laneOf[id];
+        var node = D.getNode(id);
+        if (!node) return;
+        var x = (depth[id] - maxDepth / 2) * xGap;
+        var y = 0.45 + (lane - laneCenter) * laneGap;
+        var z = lane * 0.24;
+        var pr = node.processId ? processInfo(node.processId) : null;
+        var pending = node.nodeType === 'process' && pr ? !isProcessFormal(pr) : false;
+        var pos = new THREE.Vector3(x, y, z);
+        var rn = buildRouteNodeVisual(node, pos, pending);
+        rn.lane = lane;
+        rn.depth = depth[id];
+        routeNodes[id] = rn;
+        nodePickables.push(rn.proxy);
+        if (laneStrips[lane]) laneStrips[lane].minX = Math.min(laneStrips[lane].minX, x);
+        minX = Math.min(minX, x);
       });
 
-      (r.edgeIds || []).forEach(function (eid) {
+      /* 泳道底板：只表达分支/教学分层，不是管道。 */
+      activeBranches.forEach(function (b, i) {
+        var strip = laneStrips[i];
+        if (!strip) return;
+        var width = (maxDepth + 1) * xGap + 1.8;
+        var plane = new THREE.Mesh(ensureRouteGeo().box, new THREE.MeshBasicMaterial({ color: 0x121c20, transparent: true, opacity: 0.42, depthWrite: false }));
+        plane.scale.set(width, 0.035, 1.25);
+        plane.position.set((minX + maxDepth * xGap / 2), strip.laneY - 0.78, strip.laneZ);
+        RT.add(plane);
+        routeLaneItems.push({ branch: b, laneY: strip.laneY, laneZ: strip.laneZ, minX: strip.minX, el: null });
+      });
+
+      var incomingCount = {};
+      activeEdges.forEach(function (eid) { var e = EDGE[eid]; if (e) incomingCount[e.to] = (incomingCount[e.to] || 0) + 1; });
+      var incomingSeen = {};
+      activeEdges.forEach(function (eid) {
         var e = EDGE[eid];
-        if (!e || !routeNodes[e.from] || !routeNodes[e.to]) return;
-        var a = routeNodes[e.from].pos.clone(); a.y = 1.05;
-        var b = routeNodes[e.to].pos.clone(); b.y = 1.05;
-        var dashed = e.relation === 'alternative' || e.relation === 'treatment';
-        var color = e.relation === 'alternative' ? 0xd8a24a : e.relation === 'blend_component' ? 0xc2a6cf : e.relation === 'treatment' ? 0x8fb6ad : 0x4f7f92;
-        var line = addLine(RT, a, b, color, dashed, 0.9);
-        routeEdges.push(line);
-        addArrow(RT, a, b, color);
+        if (!e) return;
+        var a = routeNodes[e.from];
+        var b = routeNodes[e.to];
+        if (!a || !b) return;
+        var n = incomingCount[e.to] || 1;
+        var k = incomingSeen[e.to] || 0;
+        incomingSeen[e.to] = k + 1;
+        var ay = a.pos.y;
+        var by = b.pos.y + (k - (n - 1) / 2) * 0.12;
+        var start = new THREE.Vector3(a.pos.x + 0.62, ay, a.pos.z + 0.04);
+        var end = new THREE.Vector3(b.pos.x - 0.62, by, b.pos.z + 0.04);
+        var points = [start];
+        if (Math.abs(start.y - end.y) > 0.02) {
+          var midX = (start.x + end.x) / 2;
+          points.push(new THREE.Vector3(midX, start.y, start.z));
+          points.push(new THREE.Vector3(midX, end.y, end.z));
+        }
+        points.push(end);
+        buildRouteEdge(routeEdges, e, points);
       });
+      buildRouteLabels(r, activeBranches);
+      if (global.__PL5_DEBUG__) {
+        global.__routeDebug = { routeNodes: routeNodes, routeLabelItems: routeLabelItems, routeLaneItems: routeLaneItems, anchor: anchor, camera: camera, updateRouteLabels: updateRouteLabels };
+      }
+      paintRouteEdges();
+      updateRouteLabels();
+    }
 
-      var title = label(r.name, '#efc684', [3.6, 0.65, 1]);
-      title.position.set(0, 5.7, -3.2);
-      RT.add(title);
-      var kind = label(r.kind === 'alternative' ? '替代路线（不是必经步骤）' : r.kind === 'blend' ? '调合路线 · 多组分汇合' : '主路线', '#9aa7ad', [3.0, 0.46, 1]);
-      kind.position.set(0, 4.85, -3.2);
-      RT.add(kind);
-      routeLabels.push({ sprite: title, id: null });
-      routeLabels.push({ sprite: kind, id: null });
+    function paintRouteEdges() {
+      var selected = state.nodeId;
+      routeEdges.forEach(function (rec) {
+        var lit = !selected || rec.edge.from === selected || rec.edge.to === selected;
+        rec.mat.opacity = lit ? 0.94 : 0.13;
+        rec.mat.transparent = true;
+        rec.arrowMat.opacity = lit ? 0.96 : 0.12;
+      });
     }
 
     /* ---------- 交互 ---------- */
@@ -806,9 +1523,11 @@
       Object.keys(productNodes).forEach(function (id) {
         var pn = productNodes[id];
         var on = state.category === 'all' || pn.cat === state.category;
+        if (pn.root) pn.root.visible = on;
         pn.mesh.visible = on;
         pn.ring.visible = on;
         pn.proxy.visible = on;
+        if (pn.tag) pn.tag.visible = on;
       });
       laneInfo.forEach(function (l) {
         l.slab.material.opacity = state.category === 'all' || l.cat.id === state.category ? 1 : 0.35;
@@ -827,17 +1546,26 @@
         var pn = productNodes[id];
         var on = state.productId === id;
         var hov = hoverProduct === id && !on;
-        pn.mesh.scale.setScalar(on ? 1.22 : hov ? 1.08 : 1);
-        pn.mesh.material.emissiveIntensity = on ? 1.1 : hov ? 0.5 : 0.22;
+        if (pn.visual && pn.root) {
+          pn.mesh.scale.setScalar(pn.baseScale * (on ? 1.1 : hov ? 1.04 : 1));
+          pn.mesh.position.y = 0.13 + (on ? 0.06 : hov ? 0.02 : 0);
+        } else {
+          pn.mesh.scale.setScalar(on ? 1.22 : hov ? 1.08 : 1);
+          if (pn.mesh.material && 'emissiveIntensity' in pn.mesh.material) {
+            pn.mesh.material.emissiveIntensity = on ? 1.1 : hov ? 0.5 : 0.22;
+          }
+        }
         pn.ring.material.emissiveIntensity = on ? 1.6 : hov ? 0.7 : 0;
+        if (pn.label) pn.label.classList.toggle('is-on', on);
       });
       Object.keys(routeNodes).forEach(function (id) {
         var rn = routeNodes[id];
         var on = state.nodeId === id;
-        rn.mesh.scale.setScalar(on ? 1.35 : 1);
-        rn.mesh.material.emissiveIntensity = on ? 1.15 : 0.18;
+        rn.root.scale.setScalar(on ? 1.1 : 1);
         rn.ring.material.emissiveIntensity = on ? 1.8 : 0;
+        if (rn.labelEl) rn.labelEl.classList.toggle('is-on', on);
       });
+      paintRouteEdges();
     }
 
     function selectProduct(id) {
@@ -859,7 +1587,14 @@
     }
 
     function openRoute(routeId) {
-      if (!routeId || !D.getRoute(routeId)) return;
+      var route = routeId ? D.getRoute(routeId) : null;
+      if (!route) return null;
+      /* 未准入路线（draft/retired）不允许被打开，避免通过 URL/状态恢复绕过列表过滤。 */
+      var adm = admissionOfRoute(route);
+      if (!adm.visible) {
+        toast('该路线尚未完成来源核验，暂不展示。');
+        return null;
+      }
       state.routeId = routeId;
       state.view = 'route';
       state.nodeId = null;
@@ -870,7 +1605,10 @@
       paintSelection(); render();
       setHover(null);
       applyLabels();
-      frameRoute(1000);
+      /* 取景失败不能中断打开展示：buildRoute 已完成，画面仍可交互。 */
+      try { frameRoute(1000); }
+      catch (err) { if (typeof console !== 'undefined' && console.error) console.error('[product-lineage] frameRoute failed', err); }
+      return adm;
     }
 
     function backToOverview() {
@@ -888,22 +1626,20 @@
     function selectNode(nodeId) {
       if (!nodeId || !D.getNode(nodeId)) return;
       if (state.nodeId === nodeId) { closeNode(); return; }
-      var pid = nodeId.indexOf('n_p_') === 0 ? nodeId.slice(2) : null;
-      if (!pid) {
-        toast('该节点是物料/馏分/调合节点，没有工艺说明卡；点击工艺节点查看。');
-        return;
-      }
       state.nodeId = nodeId;
       persist();
       paintSelection(); render();
+      renderNodeCard();
       var rn = routeNodes[nodeId];
       if (rn) {
         var wp = rn.pos.clone().add(anchor);
         zoomFocus.copy(wp);
         fly(new THREE.Vector3(wp.x + 3.2, wp.y + 3.4, wp.z + 4.4), wp, 850);
       }
-      var pr = processInfo(pid);
-      if (pr) emit('inspect_process', pr.name);
+      if (nodeId.indexOf('n_p_') === 0) {
+        var pr = processInfo(nodeId.slice(2));
+        if (pr) emit('inspect_process', pr.name);
+      }
     }
 
     function closeNode() {
@@ -963,7 +1699,9 @@
       if (typeof s.drawerOpen === 'boolean') state.drawerOpen = s.drawerOpen;
       if (s.productId && product(s.productId)) {
         state.productId = s.productId;
-        if (s.routeId && D.getRoute(s.routeId)) {
+        /* 恢复路线时同样要过准入：旧会话里保存的 draft 路线不能借恢复重新进入正式视图。 */
+        var savedRoute = s.routeId ? D.getRoute(s.routeId) : null;
+        if (savedRoute && admissionOfRoute(savedRoute).visible) {
           state.routeId = s.routeId;
           state.view = 'route';
         } else {
@@ -1066,10 +1804,9 @@
       var cam = camera.position;
       Object.keys(productNodes).forEach(function (id) {
         var pn = productNodes[id];
-        if (!pn.mesh.visible) { pn.label.visible = false; return; }
-        /* 概览只给“当前选中/悬停”的产品挂标签；其余靠场景节点与右侧索引，避免标签互相遮盖。 */
-        pn.label.visible = state.view === 'overview' && !!(state.productId === id || hoverProduct === id);
+        if (pn.label) pn.label.hidden = !(state.view === 'overview' && pn.root && pn.root.visible && pn.mesh.visible);
       });
+      updateProductLabels();
       if (hubLabel) hubLabel.visible = state.view === 'overview' && !state.productId;
       /* 装置区说明只在概览、且没有选中/悬停产品时出现，避免和产品标签抢位置。 */
       equipLabels.forEach(function (lb) { lb.visible = state.view === 'overview' && !state.productId && !hoverProduct; });
@@ -1082,7 +1819,38 @@
           if (!rn) return;
           r.sprite.visible = true;
         });
+        updateRouteLabels();
       }
+    }
+
+    /* 产品标签用 DOM 投影，不放进 3D 精灵层：14 件产品在概览视角下横向间距只有约 90px，
+       两行精灵会互相压字。这里按锚点投影 + 边界收束，标签仍是独立可点击元素。 */
+    function updateProductLabels() {
+      if (!labelLayer) return;
+      var on = !!visible && state.view === 'overview';
+      labelLayer.hidden = !on;
+      if (!on) return;
+      var vw = stage.viewport.clientWidth;
+      var vh = stage.viewport.clientHeight;
+      labelItems.forEach(function (item) {
+        var pn = productNodes[item.id];
+        if (!pn || !pn.root || !pn.root.visible || !pn.mesh.visible) { item.el.hidden = true; return; }
+        labelVec.set(0, item.anchorY, 0);
+        pn.root.localToWorld(labelVec);
+        labelProjected.copy(labelVec).project(camera);
+        var x = (labelProjected.x + 1) * 0.5 * vw;
+        var y = (1 - labelProjected.y) * 0.5 * vh;
+        if (labelProjected.z > 1 || x < 28 || x > vw - 28 || y < 92 || y > vh - 34) {
+          item.el.hidden = true;
+          return;
+        }
+        item.el.hidden = false;
+        var bw = item.el.offsetWidth || 70;
+        var left = Math.max(bw / 2 + 6, Math.min(vw - bw / 2 - 6, x));
+        var top = Math.max(88, y - 6);
+        item.el.style.left = left + 'px';
+        item.el.style.top = top + 'px';
+      });
     }
 
     function startLod() {
@@ -1099,15 +1867,20 @@
       })(0);
     }
 
-    /* 定位请求：业务 ID 全部来自当前选择；routeId 缺失时在产品的已审核路线中找包含该工艺的那一条。 */
+    /* 定位请求：业务 ID 全部来自当前选择；routeId 缺失时在产品的已审核路线中找包含该工艺的那一条。
+       节点来源必须与 buildRoute 一致（edgeIds + branches + tailEdges），
+       否则会出现“路线图里看得到该工艺，定位却报没有路线”。 */
     function routeHasProcess(r, pid) {
       var want = 'n_' + pid;
+      var ids = (A && A.routeNodeIds) ? A.routeNodeIds(r, D.graph) : null;
+      if (ids) return ids.indexOf(want) >= 0;
       var byId = {};
       ((D.graph && D.graph.edges) || []).forEach(function (e) { byId[e.edgeId] = e; });
-      var ids = [];
-      (r.branches || []).forEach(function (b) { (b.edges || []).forEach(function (id) { ids.push(id); }); });
-      (r.tailEdges || []).forEach(function (id) { ids.push(id); });
-      return ids.some(function (id) { var e = byId[id]; return e && (e.from === want || e.to === want); });
+      var edges = [];
+      (r.edgeIds || []).forEach(function (id) { edges.push(id); });
+      (r.branches || []).forEach(function (b) { (b.edges || []).forEach(function (id) { edges.push(id); }); });
+      (r.tailEdges || []).forEach(function (id) { edges.push(id); });
+      return edges.some(function (id) { var e = byId[id]; return e && (e.from === want || e.to === want); });
     }
 
     function locate(pid) {
@@ -1120,7 +1893,8 @@
       if (!state.productId) { toast('请先选择一个产品。'); return; }
       var routeId = state.routeId;
       if (!routeId) {
-        var candidates = D.routesForProduct(state.productId).filter(function (r) { return routeHasProcess(r, pid); });
+        /* 定位候选只从已准入路线里找：draft 路线不能借“定位 L4”绕过正式视图。 */
+        var candidates = visibleRoutesOf(state.productId).filter(function (r) { return routeHasProcess(r, pid); });
         routeId = candidates.length ? candidates[0].routeId : null;
       }
       if (!routeId) { toast('当前产品没有包含该工艺的已审核路线。'); return; }
@@ -1140,9 +1914,28 @@
       stage.viewport.removeEventListener('pointermove', onPointerMove);
       stage.viewport.removeEventListener('pointerleave', onPointerLeave);
       stage.viewport.removeEventListener('pointerdown', onUserInput, true);
-      stage.viewport.removeEventListener('wheel', onUserInput, true);
+      /* 注册时用的是 onWheelZoom + capture:true，卸载必须与注册一致，
+         否则监听不会真正移除（closurity 会长期持有 camera/root/ui）。 */
+      stage.viewport.removeEventListener('wheel', onWheelZoom, true);
+      /* 产品展品私有几何/材质先按 root 释放；共享库最后统一销毁，
+         不能交给 clearGroup 逐 Mesh 释放，否则会误伤共享材质。 */
+      Object.keys(productNodes).forEach(function (id) {
+        var pn = productNodes[id];
+        if (!pn.root) return;
+        if (pn.root.parent) pn.root.parent.remove(pn.root);
+        if (pn.visual && visualsLib && global.ProductVisuals) {
+          global.ProductVisuals.disposeModel(visualsLib, pn.root);
+        }
+      });
+      productNodes = {};
+      if (visualsLib && global.ProductVisuals) {
+        global.ProductVisuals.disposeLibrary(visualsLib);
+        visualsLib = null;
+      }
       clearGroup(OV);
       clearGroup(RT);
+      /* 实例资源已由 clearGroup 释放；共享几何统一在此销毁，之后不会再有 Mesh 引用它。 */
+      disposeSharedGeometry();
       stage.baseScene.remove(root);
       if (ui && ui.parentNode) ui.parentNode.removeChild(ui);
       ui = null;
@@ -1171,5 +1964,11 @@
     };
   }
 
-  global.ProductLineageExplore = { version: 1, create: create };
+  global.ProductLineageExplore = {
+    version: 1,
+    create: create,
+    /* 纯函数导出：供 Node 测试直接验证取景边界，不启动 THREE。 */
+    computeRouteFrame: computeRouteFrame
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
+
