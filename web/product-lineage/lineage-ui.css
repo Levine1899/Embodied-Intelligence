@@ -223,6 +223,12 @@
   border-radius: 2px;
 }
 
+/* 低高度窗口：详情卡上移并收窄，避免压住产品全景和底部导航。 */
+@media (max-height: 700px) {
+  .pl5-drawer { bottom: 88px; width: min(320px, calc(100% - 24px)); max-height: calc(100% - 170px); }
+  .pl5-drawer__head b { font-size: 18px; }
+}
+
 .pl5-drawer__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .pl5-drawer__head b { display: block; font-family: var(--font-display, "Smiley Sans", sans-serif); font-size: 21px; letter-spacing: 0.03em; color: #f2e7d5; margin-top: 2px; }
 .pl5-drawer__headbtns { display: flex; gap: 4px; }

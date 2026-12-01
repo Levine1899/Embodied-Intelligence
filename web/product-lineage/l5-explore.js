@@ -841,7 +841,9 @@
       /* 路线图是横向流程：稍微压低机位、拉近取景，避免 8 条以上支路缩成一条细线。
          只影响路线视图，不改变概览/挑战相机策略。 */
       var dir = new THREE.Vector3(0.08, 0.30, 1).normalize();
-      var to = c.clone().add(dir.multiplyScalar(frame.dist * 0.44));
+      var vw = (stage.viewport && stage.viewport.clientWidth) || 1366;
+      var zoomFactor = vw >= 1700 ? 0.34 : 0.44;
+      var to = c.clone().add(dir.multiplyScalar(frame.dist * zoomFactor));
       var from = camera.position.clone();
       fly(to, c, dur || 1000);
       /* 某些进入路径中 ctx.fly 会被场景状态取消；路线视图必须能看见节点，
