@@ -94,18 +94,62 @@ after(async () => {
 
 /* —————————————— 清单一致性 —————————————— */
 
-test('每个 web/*.html 都被显式标记为 protected 或 public', async () => {
-  const files = (await fsp.readdir(WEB_DIR)).filter(name => name.toLowerCase().endsWith('.html'));
-  assert.ok(files.length >= 10, '应扫描到全部页面');
+/* 递归枚举 web/ 下的全部 HTML（含嵌套目录）：清单一致性不能只覆盖顶层页面。 */
+async function listHtmlPages(dir = WEB_DIR, prefix = '') {
+  const found = [];
+  const entries = await fsp.readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const rel = prefix ? prefix + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
+      found.push(...await listHtmlPages(path.join(dir, entry.name), rel));
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.html')) {
+      found.push(rel);
+    }
+  }
+  return found.sort();
+}
+
+/* 有意不登记进 protected-pages.json 的页面：
+ *  - products/prototype/index.html：阶段 1 交互原型，文档写明直接 file:// 双击运行；
+ *  - products/prototype/atlas/index.html：阶段 1 视觉原型，只由自带 preview-server 在本机提供。
+ * 两者都不是生产页面、也都不加载 auth-guard。这里显式列出来，而不是靠“只扫顶层”漏过去：
+ * 下面会断言它们确实没有 auth-guard，且服务端 fail-closed 仍会把它们当受保护页面处理。 */
+const POLICY_EXEMPT = [
+  'products/prototype/index.html',
+  'products/prototype/atlas/index.html'
+];
+
+test('每个 web/**/*.html 都被显式标记为 protected 或 public（嵌套页面同样检查）', async () => {
+  const all = await listHtmlPages();
+  assert.ok(all.length >= 10, '应扫描到全部页面');
+  assert.ok(all.some(file => file.includes('/')), '应扫描到嵌套目录下的页面');
+  for (const file of POLICY_EXEMPT) {
+    assert.ok(all.includes(file), '豁免清单里的页面必须真实存在：' + file);
+  }
+  const files = all.filter(file => !POLICY_EXEMPT.includes(file));
   for (const file of files) {
     const pagePath = '/' + file.toLowerCase();
     const isProtected = policy.protectedPages.has(pagePath);
     const isPublic = policy.publicPages.has(pagePath);
-    assert.ok(isProtected || isPublic, '未登记的 HTML：' + pagePath + '（必须显式加入 server/protected-pages.json）');
+    assert.ok(isProtected || isPublic, '未登记的 HTML：' + pagePath + '（必须显式加入 server/protected-pages.json，或加入 POLICY_EXEMPT）');
     assert.ok(!(isProtected && isPublic), '页面不能同时是 protected 与 public：' + pagePath);
   }
   assert.ok(policy.publicPages.has('/login.html'));
   assert.ok(policy.protectedPages.has('/index.html'));
+});
+
+test('豁免的隔离原型：不加载 auth-guard，且服务端仍按 fail-closed 拦截', async () => {
+  for (const file of POLICY_EXEMPT) {
+    const html = await fsp.readFile(path.join(WEB_DIR, file), 'utf8');
+    assert.equal(html.includes('auth-guard.js'), false, file + ' 有意不加载 auth-guard（只由 preview-server 提供）');
+    const pagePath = '/' + file.toLowerCase();
+    assert.equal(policy.protectedPages.has(pagePath), false, file + ' 不应登记为受保护页面');
+    assert.equal(policy.publicPages.has(pagePath), false, file + ' 不应登记为公开页面');
+    // 未登记的 HTML 一律按受保护处理：生产部署不会把它当静态页面交付
+    assert.equal(policyModule.isProtectedPage(pagePath, policy), true, file + ' 必须仍被 fail-closed 拦截');
+    assert.equal(policyModule.isProtectedPage(pagePath.toUpperCase(), policy), true, file + ' 的大小写变体同样拦截');
+  }
 });
 
 test('受保护页面都加载 auth-guard；登录页不加载（避免循环）', async () => {

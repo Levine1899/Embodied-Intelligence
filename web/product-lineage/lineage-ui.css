@@ -133,26 +133,28 @@
   left: 12px;
   right: 12px;
   top: 62px;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  height: auto;
-  max-height: 78px;
-  overflow: hidden;
-  row-gap: 4px;
-  padding-bottom: 4px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
   gap: 6px;
+  row-gap: 4px;
+  height: auto;
+  /* 6 个 chip（路线 + 全部 + A–E 支路）在 1366 下会折成两行，约 82px。
+     旧值 78px 会把第二行裁掉；这里给出两行余量，超出时才滚动。 */
+  max-height: 112px;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 6px 10px;
   background: rgba(9, 14, 17, 0.9);
   border: 1px solid var(--pl5-line);
   border-radius: 3px;
-  overflow-x: auto;
   pointer-events: auto;
   scrollbar-width: thin;
 }
 
 .pl5-routes__label { font-size: 10.5px; color: var(--pl5-muted); letter-spacing: 0.12em; margin-right: 4px; flex-shrink: 0; }
+.pl5-routes__sep { width: 1px; height: 16px; background: var(--pl5-line); flex-shrink: 0; margin: 0 2px; }
 
 .pl5-routes button {
   display: inline-flex;
@@ -503,32 +505,25 @@
 .pl5-quiz__done { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .pl5-quiz__done b { color: #e9c07a; font-size: 13px; }
 
-.pl5-legend { right: 288px; }
-@media (max-width: 1279px) { .pl5-legend { right: 240px; } }
-@media (max-width: 900px) { .pl5-quiz { width: 220px; } .pl5-legend { right: 12px; } }
-
-.pl5-legend { right: 224px; }
+/* ——— 右侧浮层让位规则（单一来源）———
+   历史上 .pl5-legend 的 right 在这里和下方多处重复声明，靠层叠顺序生效；
+   现在收敛为一处，改宽度只改这里。 */
+.pl5-legend { right: 196px; }
+.pl5-index { width: 180px; right: 8px; top: 66px; }
 .pl5.is-index-hidden .pl5-legend,
 .pl5.is-route .pl5-legend { right: 12px; }
+/* 1366 下收紧：抽屉不超出场景底边 */
+.pl5-drawer { max-height: 56%; }
 
 @media (max-width: 1279px) {
-  .pl5-index { width: 176px; }
-  .pl5-legend { right: 200px; }
+  .pl5-index { width: 160px; }
+  .pl5-legend { right: 176px; }
   .pl5-index__group button { font-size: 10.5px; }
 }
 
 @media (max-width: 900px) {
   .pl5-index { display: none; }
-  .pl5-legend { right: 12px; }
-}
-
-/* 1366 下收紧：索引窄化、图例让位、抽屉不超出场景底边 */
-.pl5-index { width: 180px; right: 8px; top: 66px; }
-.pl5-legend { right: 196px; }
-.pl5-drawer { max-height: 56%; }
-@media (max-width: 1279px) {
-  .pl5-index { width: 160px; }
-  .pl5-legend { right: 176px; }
+  .pl5-quiz { width: 220px; }
 }
 
 /* 节点卡与问答互斥；问答解释结构 */
@@ -547,7 +542,8 @@
 .pl5-plabel {
   position: absolute;
   transform: translate(-50%, -100%);
-  pointer-events: none;
+  /* 同样是 data-act="product" 的按钮：容器可穿透，标签自身必须可点。 */
+  pointer-events: auto;
   display: block;
   max-width: 90px;
   padding: 1px 4px;
@@ -602,53 +598,40 @@
   pointer-events: none;
 }
 .pl5-rhead[hidden] { display: none; }
-/* 路线视图给流程图让位：隐藏右侧随堂问答，压缩说明条为一枚标签。 */
+/* 路线视图：头部保留为一行紧凑说明条，给流程图让出下方空间；
+   右侧随堂问答在路线视图里隐藏。支路 chip 已挪到顶部 .pl5-routes。 */
 .pl5.is-route .pl5-quiz { display: none; }
 .pl5.is-route .pl5-rhead {
-  display: none;
-  top: 146px;
-  left: 18px;
-  width: min(760px, calc(100% - 36px));
+  display: block;
+  top: 116px;
+  left: 12px;
+  width: min(680px, calc(100% - 24px));
   padding: 5px 10px 6px;
-  background: rgba(8, 15, 19, 0.84);
+  background: rgba(8, 15, 19, 0.86);
   border-color: rgba(66, 87, 96, 0.75);
   border-left-color: var(--pl5-accent);
 }
-.pl5.is-route .pl5-rhead__summary,
-.pl5.is-route .pl5-rhead__meta { display: none; }
-.pl5.is-route .pl5-rhead__title { display: inline-block; margin-left: 8px; }
-.pl5.is-route .pl5-rhead__title b { font-size: 15px; }
-.pl5.is-route .pl5-rhead__title span { margin-left: 6px; font-size: 8.5px; }
-.pl5.is-route .pl5-rhead__top { font-size: 8px; }
-/* 分支配色和名称放在顶部支路 chip 中；泳道签在 2.5D 透视下容易压住节点，不再重复。 */
-.pl5-rlane {
-  display: none;
+/* 单行紧凑头部：eyebrow / 路线名 / 类型 / 准入徽标 / 计数同一行，摘要一行省略。
+   总高约 44px；此前 110px 高的浮层会压住最上面一排节点（实测遮住 y=356..526 的真实连线）。 */
+.pl5-rhead__top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.pl5-rhead__eyebrow { font-size: 9px; letter-spacing: 0.12em; color: #8fa3aa; }
+.pl5-rhead__title { font-family: var(--font-display, "Smiley Sans", sans-serif); font-size: 15px; color: #f1e7d7; font-weight: 600; }
+.pl5-rhead__kind {
+  font-size: 8.5px; color: #9aa9b0; letter-spacing: 0.08em;
+  border: 1px solid #35474f; padding: 0 5px; line-height: 14px;
 }
-.pl5.is-route .pl5-rhead__summary,
-.pl5.is-route .pl5-rhead__meta { display: none; }
-.pl5.is-route .pl5-rhead__title { display: inline-block; margin-left: 8px; }
-.pl5.is-route .pl5-rhead__title b { font-size: 15px; }
-.pl5.is-route .pl5-rhead__title span { margin-left: 6px; font-size: 8.5px; }
-.pl5-rhead__top { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; font-size: 9px; color: #8fa3aa; letter-spacing: 0.06em; }
-.pl5-rhead__top b { color: var(--pl5-accent); font-weight: 600; }
-.pl5-rhead__name { display: block; margin-top: 4px; font-family: var(--font-display, "Smiley Sans", sans-serif); font-size: 20px; line-height: 1.2; color: #f1e7d7; }
-.pl5-rhead__summary { margin: 4px 0 0; font-size: 10.5px; line-height: 1.55; color: #aebcc1; }
-.pl5-rhead__meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 5px; font-size: 9px; color: #7f9198; }
-.pl5-rhead__meta em { font-style: normal; color: #c6d0d2; }
+.pl5-rhead__badge { font-style: normal; font-size: 9px; line-height: 14px; }
+.pl5-rhead__badge.is-pending { color: #cbb17d; }
+.pl5-rhead__badge.is-formal { color: #9fd3b4; }
+.pl5-rhead__counts { margin-left: auto; font-size: 9px; color: #7f9198; }
+.pl5-rhead__summary {
+  margin: 2px 0 0; font-size: 10px; line-height: 1.45; color: #9fadb3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .pl5-rhead .badge { display: inline-block; padding: 0 4px; border: 1px solid #5c513b; color: #cbb17d; }
 
-.pl5-rbranchbar {
-  position: absolute;
-  z-index: 4;
-  right: 18px;
-  top: 104px;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex-wrap: wrap;
-  max-width: min(38%, 460px);
-  justify-content: flex-end;
-}
+/* 支路标识与折叠统一由顶部 .pl5-routes 的 A/B/C chip 承担；
+   历史上另有 .pl5-rlane 泳道签，已随 2.5D 路线图移除，不要再加回来。 */
 .pl5-rbranch {
   border: 1px solid #32434a;
   background: rgba(9, 17, 21, 0.88);
@@ -657,6 +640,7 @@
   font: inherit;
   font-size: 9.5px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .pl5-rbranch b { color: var(--pl5-accent); font-weight: 700; margin-right: 2px; }
 .pl5-rbranch.is-off { opacity: 0.48; border-style: dashed; }
@@ -666,6 +650,8 @@
   position: absolute;
   inset: 0;
   z-index: 3;
+  /* 容器本身不拦截事件（空白处点击仍穿透到 canvas 用于清除选中），
+     但标签按钮自身必须可点：它们是 data-act="node" 的按钮，不是纯装饰。 */
   pointer-events: none;
   overflow: hidden;
 }
@@ -684,8 +670,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
 }
+.pl5-rlabel:hover { border-color: rgba(216, 162, 74, 0.72); color: #f0e2c8; }
 .pl5-rlabel b { display: block; font-weight: 600; }
 .pl5-rlabel em { display: block; color: #7f969e; font-style: normal; font-size: 7px; letter-spacing: 0.04em; margin-top: 1px; }
 .pl5-rlabel span { display: block; color: #7f969e; font-size: 7px; letter-spacing: 0.04em; margin-top: 1px; }
@@ -693,33 +681,11 @@
 .pl5-rlabel.is-on { border-color: rgba(216, 162, 74, 0.9); color: #f4dfb9; box-shadow: 0 0 0 1px rgba(216, 162, 74, 0.2); }
 .pl5-rlabel.is-pending { border-style: dashed; border-color: #6e6044; }
 
-.pl5-rlane {
-  position: absolute;
-  z-index: 2;
-  border: 1px solid #384b52;
-  border-left: 3px solid #4e7d8b;
-  background: rgba(8, 16, 20, 0.92);
-  color: #d4e0e1;
-  padding: 3px 7px 4px;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  pointer-events: auto;
-  max-width: 170px;
-  white-space: nowrap;
-}
-.pl5-rlane b { color: var(--pl5-accent); display: block; font-size: 9px; letter-spacing: 0.12em; }
-.pl5-rlane span { display: block; font-size: 9px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
-.pl5-rlane em { display: block; font-style: normal; font-size: 7px; color: #8b9ca2; margin-top: 1px; }
-.pl5-rlane[hidden] { display: none; }
-.pl5-rlane.is-off { opacity: 0.45; border-style: dashed; }
-.pl5-rlane:hover, .pl5-rlane:focus-visible { border-color: #b68b4d; outline: none; }
-
 @media (max-width: 900px) {
-  .pl5-rhead { width: calc(100% - 24px); left: 12px; top: 100px; padding: 6px 8px; }
-  .pl5-rhead__name { font-size: 16px; }
+  .pl5-rhead { width: calc(100% - 24px); left: 12px; top: 108px; padding: 6px 8px; }
+  .pl5.is-route .pl5-rhead { top: 116px; }
+  .pl5-rhead__title b { font-size: 14px; }
   .pl5-rhead__summary { display: none; }
-  .pl5-rbranchbar { top: auto; bottom: 12px; right: 12px; max-width: calc(100% - 24px); }
   .pl5-rlabel { max-width: 92px; font-size: 8px; }
   .pl5-rlabel span { display: none; }
 }

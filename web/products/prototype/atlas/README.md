@@ -2,6 +2,8 @@
 
 这是一个**与生产 L5 隔离**的高保真视觉原型。它验证七件石油产品的造型、展厅层级与三张工艺流程路线图的可读性，不接入 `web/levels/l5.js`、`web/levels/l4.js`、`web/immersion.js`，也不修改生产产品拾取、M5 或 `web/product-lineage/` 的业务逻辑。
 
+> **定位：一次性原型，不同步、不合并。** 本目录的视觉实现（`js/materials.js`、`js/models.js`、`js/hall.js`）与生产 `web/product-lineage/product-visuals.js` 有意重复了约 1500 行同类几何/材质代码（约 25 个同名顶层函数）。原型只用于评审造型与构图，**没有单元测试，也不会跟着生产视觉代码演进**；任何进入生产的视觉改动必须落在 `product-visuals.js`，不要把这里的实现反向合并过去，也不要假设两边行为一致。原型页面同样不加载 `auth-guard.js`，只由自带的 `tools/preview-server.mjs` 在本机提供。
+
 ## 启动
 
 生产开发服务器会拦截未登记页面（`server/protected-pages.json` 对 HTML fail-closed），因此原型自带一个只读静态预览服务器：
@@ -96,7 +98,7 @@ atlas/
 - 模型以程序化几何为主，材质/几何/纹理集中在 `materials.js`，七件展品共享；展厅按需（dirty）渲染，无每帧对象创建，无实时物理。
 - 选中光晕是单个可移动点光源与台座发光片的透明度变化，不做全屏 bloom。
 - 资源所有权：`materials.js` 的共享材质、纹理、几何由材质库持有；`hall.dispose()` 释放 renderer、scene、DOM、展厅自建的材质库（含共享纹理）。如果材质库由外部传入，所有权仍属于调用方。`models.js` 的 `dispose(group)` 仅用于整组模型彻底销毁，不能对共享材质逐件调用。
-- 实测（真实页面，1440×900）：约 **107,230 triangles / 360 draw calls / 205 geometries / 20 textures / 28 programs**；页面空闲时不重绘。
+- 实测（本原型页面，1440×900）：约 **107,230 triangles / 360 draw calls / 205 geometries / 20 textures / 28 programs**；页面空闲时不重绘。**这组数字只属于原型展厅**（七件展品 + 展厅建筑 + 三张路线图）；生产 L5 探索视图实测约 **20,444 triangles / 173 draw calls**，两者不可混用或互相引用。
 
 ## 截图
 

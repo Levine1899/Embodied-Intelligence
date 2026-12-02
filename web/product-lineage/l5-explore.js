@@ -131,12 +131,10 @@
     var labelVec = new THREE.Vector3();
     var labelProjected = new THREE.Vector3();
     var laneInfo = [];
-    var routeLabels = [];
     var routeNodes = {};     // nodeId -> {root, mesh, ring, pos, type, pending, labelEl, lane}
     var routeEdges = [];     // 当前路线边记录，用于选中节点时只提亮直接关系
     var routeLabelLayer = null;
     var routeLabelItems = [];
-    var routeLaneItems = [];
     var routeGeo = null;     // 路线节点共享几何；登记到 SHARED_GEO，避免切路线时误释放
     var routeHeadEl = null;
     var legendEl = null;
@@ -349,7 +347,6 @@
         '<div class="pl5-rhead" id="pl5-rhead" hidden></div>',
         '<div class="pl5-labels" id="pl5-labels" aria-hidden="true"></div>',
         '<div class="pl5-route-labels" id="pl5-route-labels" aria-hidden="true"></div>',
-        '<div class="pl5-rlegend" id="pl5-rlegend" hidden></div>',
         '<aside class="pl5-quiz" id="pl5-quiz" aria-label="产品问答"></aside>',
         '<div class="pl5-drawer" id="pl5-drawer"></div>',
         '<div class="pl5-node" id="pl5-node" hidden></div>',
@@ -420,6 +417,7 @@
       renderQuiz();
       renderDrawer();
       renderNodeCard();
+      layoutRouteView();
     }
 
     function renderBar() {
@@ -436,8 +434,16 @@
         if (bh > 0) {
           ui.style.setProperty('--pl5-bar-h', bh + 'px');
           if (quizEl) quizEl.style.top = Math.round(bh + 18) + 'px';
+          /* 支路栏 top 同样跟 bar 下沿走：类别行换行时 bar 会变高。 */
+          if (routesEl && routesEl.style) routesEl.style.top = Math.round(bh + 10) + 'px';
         }
       }
+    }
+
+    /* 路线视图的取景/标签布局都在 renderRoutes 之后跑，头部定位也一起收敛到这里。 */
+    function layoutRouteView() {
+      layoutRouteHead();
+      if (state.view === 'route') updateRouteLabels();
     }
 
     function routeKindLabel(kind) {
@@ -502,16 +508,35 @@
         var nodeCount = Object.keys(routeNodes).length;
         var edgeCount = routeEdges.length;
         routeHeadEl.hidden = false;
-        routeHeadEl.innerHTML = '<div class="pl5-rhead__eyebrow">ROUTE · ' + esc(p.name) + '</div>' +
-          '<div class="pl5-rhead__title"><b>' + esc(current.name) + '</b><span>' + esc(routeKindLabel(current.kind)) + '</span></div>' +
-          '<p class="pl5-rhead__summary">' + esc(current.summary || '') + '</p>' +
-          '<div class="pl5-rhead__meta">' +
-            '<span>' + nodeCount + ' 节点 · ' + edgeCount + ' 条关系 · ' + ((current.branches || []).length) + ' 支路</span>' +
+        /* 单行紧凑头部：去掉整段说明与提示换行，避免 110px 高的浮层压住最上面一排节点。
+           说明只留一行（超出省略、title 给全文），计数与准入徽标并到同一行。 */
+        routeHeadEl.innerHTML = '<div class="pl5-rhead__top">' +
+            '<span class="pl5-rhead__eyebrow">ROUTE · ' + esc(p.name) + '</span>' +
+            '<b class="pl5-rhead__title">' + esc(current.name) + '</b>' +
+            '<span class="pl5-rhead__kind">' + esc(routeKindLabel(current.kind)) + '</span>' +
             (adm.presentation === 'mixed'
-              ? '<em class="is-pending">含待核验环节 · ' + adm.pendingProcessIds.length + ' 个工艺</em>'
-              : '<em class="is-formal">' + (current.reviewStatus === 'source_verified' ? '来源已核验' : '审核准入') + '</em>') +
-            '<span class="pl5-rhead__hint">点击节点看输入输出与作用；支路可折叠</span>' +
-          '</div>';
+              ? '<em class="pl5-rhead__badge is-pending">含待核验环节 · ' + adm.pendingProcessIds.length + ' 个工艺</em>'
+              : '<em class="pl5-rhead__badge is-formal">' + (current.reviewStatus === 'source_verified' ? '来源已核验' : '审核准入') + '</em>') +
+            '<span class="pl5-rhead__counts">' + nodeCount + ' 节点 · ' + edgeCount + ' 条关系 · ' + ((current.branches || []).length) + ' 支路 · 点节点看详情</span>' +
+          '</div>' +
+          (current.summary
+            ? '<p class="pl5-rhead__summary" title="' + esc(current.summary) + '">' + esc(current.summary) + '</p>'
+            : '');
+        layoutRouteHead();
+      }
+    }
+
+    /* 路线头部紧跟支路栏：支路栏在 1366 下折两行、1920 下单行，头部 top 必须量出来，
+       否则会叠在 chip 上（旧实现用固定 top:146px）。 */
+    function layoutRouteHead() {
+      if (!routeHeadEl || routeHeadEl.hidden || state.view !== 'route') return;
+      if (!routesEl || routesEl.hidden) return;
+      var gap = 8;
+      if (ui && ui.getBoundingClientRect) {
+        var uiRect = ui.getBoundingClientRect();
+        var barRect = routesEl.getBoundingClientRect();
+        var top = Math.round(barRect.bottom - uiRect.top + gap);
+        if (top > 0) routeHeadEl.style.top = top + 'px';
       }
     }
 
@@ -1275,28 +1300,14 @@
         var priority = state.nodeId === id ? 0 : rn.type === 'product' ? 1 : rn.type === 'blend' ? 2 : rn.type === 'process' ? 3 : 4;
         routeLabelItems.push({ el: el, id: id, type: rn.type, anchorY: rn.pos.y + 1.02, priority: priority });
       });
-      /* 泳道名是 DOM，不贴到 3D 平面上，避免透视后读不清。 */
-      activeBranches.forEach(function (b, i) {
-        var lane = routeLaneItems[i];
-        if (!lane) return;
-        var el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'pl5-rlane' + (hiddenBranches[r.routeId] && hiddenBranches[r.routeId][b.branchId] ? ' is-off' : '');
-        el.setAttribute('data-act', 'branch');
-        el.setAttribute('data-branch', b.branchId);
-        el.setAttribute('title', '折叠/展开此支路');
-        el.innerHTML = '<i>' + String.fromCharCode(65 + i) + '</i><b>' + esc(b.label || b.branchId) + '</b><span>' + esc((b.edges || []).length + ' 段关系') + '</span>';
-        routeLabelLayer.appendChild(el);
-        lane.el = el;
-        lane.branch = b;
-      });
+      /* 泳道签不再单独生成 DOM：支路已由顶部 .pl5-routes 的 A/B/C chip 承担折叠与标识，
+         2.5D 透视下再叠一层泳道签只会压住节点（旧实现生成后被 CSS 全部隐藏）。 */
       updateRouteLabels();
     }
 
     function clearRouteLabels() {
       if (routeLabelLayer) routeLabelLayer.innerHTML = '';
       routeLabelItems = [];
-      routeLaneItems = [];
     }
 
     function updateRouteLabels() {
@@ -1305,13 +1316,25 @@
       routeLabelLayer.hidden = !show;
       if (!show) return;
       var rect = stage.viewport.getBoundingClientRect();
+      /* 顶部安全线按“实际渲染出来的头部/支路栏底边”计算，不再写死 350px。
+         1366 下支路栏会折两行，1920 下只有一行；写死常量会一边压字、一边留白。 */
+      var safeTop = 42;
+      [routesEl, routeHeadEl].forEach(function (el) {
+        if (!el || el.hidden || !el.isConnected) return;
+        var r = el.getBoundingClientRect();
+        if (!r.height) return;
+        var bottom = r.bottom - rect.top;
+        if (bottom > safeTop) safeTop = bottom;
+      });
+      safeTop = Math.round(safeTop + 8);
+      var safeBottom = rect.height - 20;
       var placed = [];
       routeLabelItems.sort(function (a, b) { return a.priority - b.priority; });
       routeLabelItems.forEach(function (item) {
         var rn = routeNodes[item.id];
         if (!rn || !rn.root.visible) { item.el.hidden = true; return; }
         /* 默认只保留工艺/调合/产品等“阅读锚点”标签；原料、馏分、中间体在点选后显示，
-           支路本身已由左侧 A/B/C 泳道签标识。这样 23 个节点不会压成一堵标签墙。 */
+           支路本身已由支路 chip 标识。这样 23 个节点不会压成一堵标签墙。 */
         var keyNode = item.type === 'process' || item.type === 'blend' || item.type === 'product';
         if (!keyNode && state.nodeId !== item.id) { item.el.hidden = true; return; }
         routeLabelVec.set(rn.pos.x + anchor.x, item.anchorY + anchor.y, rn.pos.z + anchor.z);
@@ -1319,14 +1342,10 @@
         if (routeLabelProjected.z > 1 || routeLabelProjected.z < -1) { item.el.hidden = true; return; }
         var sx = (routeLabelProjected.x * 0.5 + 0.5) * rect.width;
         var sy = (-routeLabelProjected.y * 0.5 + 0.5) * rect.height;
-        if (sx < -40 || sx > rect.width + 40 || sy < 42 || sy > rect.height - 20) { item.el.hidden = true; return; }
-        /* 顶部支路栏与路线签不叠压：把落在支路栏内的标签下移到图面，而不是隐藏。 */
-        if (sy < 350) sy = 350;
+        if (sx < -40 || sx > rect.width + 40 || sy < safeTop || sy > safeBottom) { item.el.hidden = true; return; }
         item.el.hidden = false;
         var w = item.el.offsetWidth || 72;
         var h = item.el.offsetHeight || 26;
-        var nodeX = sx;
-        var nodeY = (-((routeLabelProjected.y) * 0.5 + 0.5) * rect.height);
         var candidates = [
           [sx - w / 2, sy - h - 10],
           [sx - w / 2, sy + 22],
@@ -1336,30 +1355,17 @@
         var best = null;
         for (var ci = 0; ci < candidates.length; ci += 1) {
           var x = Math.max(8, Math.min(rect.width - w - 8, candidates[ci][0]));
-          var y = Math.max(42, Math.min(rect.height - h - 12, candidates[ci][1]));
+          var y = Math.max(safeTop, Math.min(safeBottom - h, candidates[ci][1]));
           var box = { x: x, y: y, w: w, h: h };
           var hit = placed.some(function (p) { return x < p.x + p.w + 4 && x + w + 4 > p.x && y < p.y + p.h + 4 && y + h + 4 > p.y; });
           if (!hit) { best = box; break; }
         }
-        if (!best && state.nodeId === item.id) best = { x: Math.max(8, sx - w / 2), y: Math.max(42, sy - h - 10), w: w, h: h };
+        if (!best && state.nodeId === item.id) best = { x: Math.max(8, sx - w / 2), y: Math.max(safeTop, sy - h - 10), w: w, h: h };
         if (!best) { item.el.hidden = true; return; }
         item.el.style.left = Math.round(best.x) + 'px';
         item.el.style.top = Math.round(best.y) + 'px';
         item.el.classList.toggle('is-on', state.nodeId === item.id);
         placed.push(best);
-      });
-      routeLaneItems.forEach(function (lane) {
-        if (!lane.el || !lane.el.isConnected) return;
-        var y = (lane.laneY - 0.9);
-        routeLabelVec.set(lane.minX - 1.3 + anchor.x, y + anchor.y, lane.laneZ + 0.1 + anchor.z);
-        routeLabelProjected.copy(routeLabelVec).project(camera);
-        if (routeLabelProjected.z > 1) { lane.el.hidden = true; return; }
-        var sx = (routeLabelProjected.x * 0.5 + 0.5) * rect.width;
-        var sy = (-routeLabelProjected.y * 0.5 + 0.5) * rect.height;
-        if (sy < 48 || sy > rect.height - 24) { lane.el.hidden = true; return; }
-        lane.el.hidden = false;
-        lane.el.style.left = Math.max(6, Math.round(sx - 96)) + 'px';
-        lane.el.style.top = Math.round(sy) + 'px';
       });
     }
 
@@ -1369,7 +1375,6 @@
       nodePickables.length = 0;
       routeNodes = {};
       routeEdges = [];
-      routeLabels = [];
       var r = state.routeId ? D.getRoute(state.routeId) : null;
       if (!r) return;
       if (!hiddenBranches[r.routeId]) hiddenBranches[r.routeId] = {};
@@ -1466,7 +1471,6 @@
         plane.scale.set(width, 0.035, 1.25);
         plane.position.set((minX + maxDepth * xGap / 2), strip.laneY - 0.78, strip.laneZ);
         RT.add(plane);
-        routeLaneItems.push({ branch: b, laneY: strip.laneY, laneZ: strip.laneZ, minX: strip.minX, el: null });
       });
 
       var incomingCount = {};
@@ -1496,7 +1500,7 @@
       });
       buildRouteLabels(r, activeBranches);
       if (global.__PL5_DEBUG__) {
-        global.__routeDebug = { routeNodes: routeNodes, routeLabelItems: routeLabelItems, routeLaneItems: routeLaneItems, anchor: anchor, camera: camera, updateRouteLabels: updateRouteLabels };
+        global.__routeDebug = { routeNodes: routeNodes, routeLabelItems: routeLabelItems, anchor: anchor, camera: camera, updateRouteLabels: updateRouteLabels };
       }
       paintRouteEdges();
       updateRouteLabels();
@@ -1813,14 +1817,6 @@
       /* 装置区说明只在概览、且没有选中/悬停产品时出现，避免和产品标签抢位置。 */
       equipLabels.forEach(function (lb) { lb.visible = state.view === 'overview' && !state.productId && !hoverProduct; });
       if (state.view === 'route') {
-        routeLabels.forEach(function (r) {
-          if (!r.sprite) return;
-          /* 标题/说明常显；节点标签只保留工艺与产品，且选中节点常显，避免 20+ 标签堆叠。 */
-          if (!r.id) { r.sprite.visible = true; return; }
-          var rn = routeNodes[r.id];
-          if (!rn) return;
-          r.sprite.visible = true;
-        });
         updateRouteLabels();
       }
     }
