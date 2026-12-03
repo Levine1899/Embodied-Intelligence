@@ -245,3 +245,36 @@ nav.main a[aria-current]{color:var(--text);border-bottom-color:var(--accent);}
   .rail-wrap{padding:16px 14px 12px;border-radius:18px;}
   .login-card{padding:24px 20px 22px;border-radius:20px;}
 }
+
+/* ============================================================
+   S4 修复：首页/登录页可读性 + hero 动画
+   ============================================================ */
+.brand b{color:#171d2a!important;}
+.brand small{color:#5e748b!important;}
+.rail-eyebrow{color:#5e748b!important;}
+.rail__item{color:#4c637a!important;}
+.rail__item:hover,.rail__item.is-active{color:#1d4f9c!important;}
+.rail__num{color:#7b8ca3!important;}
+.rail__item.is-active .rail__num{color:#1d4f9c!important;}
+.rail__item.is-active::before{background:#7457f5!important;box-shadow:0 0 10px rgba(116,87,245,.55)!important;}
+.login-brand span{color:#171d2a!important;}
+.login-card h2{color:#171d2a!important;}
+.login-card .login-lead{color:#5e748b!important;}
+.field label{color:#566579!important;}
+.field input{color:#171d2a!important;background:#f7f9ff!important;}
+.login-submit{color:#fff!important;background:var(--accent-grad)!important;border:0!important;}
+.login-hint{color:#5e748b!important;}
+
+@keyframes hero-pan{
+  from{transform:scale(1.01) translate3d(0,0,0);}
+  to{transform:scale(1.045) translate3d(-.8%,-.35%,0);}
+}
+.stage{background:#eaf5ff!important;}
+.stage::before{
+  content:"";position:absolute;inset:-1.5%;z-index:0;pointer-events:none;
+  background:url('../tower/hero-tower-d.png') center/contain no-repeat;
+  animation:hero-pan 22s ease-in-out infinite alternate;
+  will-change:transform;
+}
+.stage > video,.stage > .poster{display:none!important;}
+@media (prefers-reduced-motion:reduce){.stage::before{animation:none!important;}}

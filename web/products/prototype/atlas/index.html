@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>产品谱系 · 石油产品数字展厅（阶段 1 隔离原型）</title>
   <meta name="description" content="石油产品数字展厅与工艺路线图的独立视觉原型；只读产品谱系数据，不接入生产 L5。">
+  <script>
+    var __theme = new URLSearchParams(location.search).get('theme');
+    if (__theme === 'business' || __theme === 'ocean') {
+      document.documentElement.setAttribute('data-theme', 'business');
+    }
+  </script>
   <link rel="stylesheet" href="../../../assets/site/tokens.css">
   <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="business.css">
 </head>
 <body>
   <div class="app" id="app" data-view="hall">
