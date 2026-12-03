@@ -9,6 +9,7 @@
 
   var PLINTH = '#171b1e';
   var BRASS = '#a8844f';
+  var OCEAN = global.document.documentElement.getAttribute('data-theme') === 'ocean';
 
   function canvas(w, h) {
     var c = document.createElement('canvas');
@@ -81,17 +82,23 @@
     var c = canvas(w, h);
     var ctx = c.getContext('2d');
 
-    ctx.fillStyle = '#121619';
+    ctx.fillStyle = OCEAN ? '#123a61' : '#121619';
     ctx.fillRect(0, 0, w, h);
 
     var grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, 'rgba(255,255,255,0.035)');
-    grad.addColorStop(0.6, 'rgba(255,255,255,0.008)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.12)');
+    if (OCEAN) {
+      grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+      grad.addColorStop(0.6, 'rgba(214,240,255,0.35)');
+      grad.addColorStop(1, 'rgba(160,214,240,0.22)');
+    } else {
+      grad.addColorStop(0, 'rgba(255,255,255,0.035)');
+      grad.addColorStop(0.6, 'rgba(255,255,255,0.008)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.12)');
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(206, 186, 154, 0.20)';
+    ctx.strokeStyle = OCEAN ? 'rgba(143, 197, 242, 0.55)' : 'rgba(206, 186, 154, 0.20)';
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
 
@@ -104,25 +111,25 @@
     ctx.fillText(exhibit.no, 68, 46);
 
     ctx.font = '600 88px "Microsoft YaHei", "Noto Sans SC", sans-serif';
-    ctx.fillStyle = '#ece7dc';
+    ctx.fillStyle = OCEAN ? '#f4f8fc' : '#ece7dc';
     ctx.fillText(product.name, 68, 104);
 
     ctx.font = '500 24px "Microsoft YaHei", "Noto Sans SC", sans-serif';
-    ctx.fillStyle = 'rgba(210, 203, 190, 0.62)';
+    ctx.fillStyle = OCEAN ? 'rgba(194, 210, 227, 0.86)' : 'rgba(210, 203, 190, 0.62)';
     ctx.fillText(category.label, 70, 218);
 
     ctx.font = '400 18px "Times New Roman", Georgia, serif';
-    ctx.fillStyle = 'rgba(210, 203, 190, 0.38)';
+    ctx.fillStyle = OCEAN ? 'rgba(143, 197, 242, 0.65)' : 'rgba(210, 203, 190, 0.38)';
     spaced(ctx, category.en, 70, 258, 2.6);
 
-    ctx.strokeStyle = 'rgba(206, 186, 154, 0.16)';
+    ctx.strokeStyle = OCEAN ? 'rgba(143, 197, 242, 0.30)' : 'rgba(206, 186, 154, 0.16)';
     ctx.beginPath();
     ctx.moveTo(70, 306);
     ctx.lineTo(w - 70, 306);
     ctx.stroke();
 
     ctx.font = '400 21px "Microsoft YaHei", "Noto Sans SC", sans-serif';
-    ctx.fillStyle = 'rgba(210, 203, 190, 0.52)';
+    ctx.fillStyle = OCEAN ? 'rgba(147, 172, 197, 0.78)' : 'rgba(210, 203, 190, 0.52)';
     var caption = exhibit.caption || '';
     ctx.fillText(caption, 70, 320);
 

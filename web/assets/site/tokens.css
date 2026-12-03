@@ -63,3 +63,22 @@
   --font-sans:"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif;
   --font-mono:"SF Mono",ui-monospace,Consolas,monospace;
 }
+/* D theme: floating chat light shell (all pages) */
+#fc-root{color:#171d2a!important}
+#fc-panel{background:#fff!important;border-color:#e7ecf4!important;box-shadow:0 20px 60px rgba(65,103,170,.18)!important}
+#fc-head{background:#f7f9ff!important;border-bottom-color:#e7ecf4!important}
+#fc-head h2{color:#171d2a!important}
+#fc-head small{color:#5e748b!important}
+#fc-close{background:#fff!important;border-color:#d8e2f2!important;color:#566579!important}
+#fc-log{background:#fff!important}
+#fc-empty{color:#5e748b!important}
+#fc-suggest button{background:#f3f6ff!important;border-color:#d8e2f2!important;color:#1d4f9c!important}
+.fc-msg.ai{background:#f3f6ff!important;border-color:#e7ecf4!important;color:#171d2a!important}
+.fc-msg.ai.pending{color:#5e748b!important}
+.fc-msg.user{background:#eeeaff!important;border-color:#d8ccff!important;color:#3b2a6b!important}
+.fc-msg.err{background:#fff1f0!important;border-color:#f0c9c5!important;color:#9b3a32!important}
+#fc-form{background:#f7f9ff!important;border-top-color:#e7ecf4!important}
+#fc-input{background:#fff!important;border-color:#d8e2f2!important;color:#171d2a!important}
+#fc-input:focus{border-color:#7457f5!important}
+#fc-send{background:linear-gradient(135deg,#7457f5,#4b67d8 52%,#1d72d8)!important;border-color:transparent!important;color:#fff!important}
+#fc-hint{background:#f7f9ff!important;color:#5e748b!important}

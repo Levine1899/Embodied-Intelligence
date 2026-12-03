@@ -1,0 +1,456 @@
+/* 石油产品数字展厅 · 「商务科技蓝 Business Tech Blue」视觉原型
+ * 仅原型：不进入生产。分层蓝承担环境/面板/交互，琥珀保留“石油/警示”语义色。
+ */
+
+html[data-theme="business"] {
+  --atlas-bg: #0b2d5c;
+  --atlas-bg-2: #103967;
+  --atlas-panel: #164675;
+  --atlas-panel-2: #1a5082;
+  --atlas-text: #f4f8fc;
+  --atlas-text-2: #c2d2e3;
+  --atlas-muted: #93acc5;
+  --atlas-faint: #718ba6;
+  --atlas-line: rgba(86, 133, 176, 0.30);
+  --atlas-line-soft: rgba(40, 73, 105, 0.55);
+  --atlas-accent: #2579cf;
+  --atlas-accent-2: #52a9f5;
+  --atlas-warn: #e6b458;
+  --atlas-shadow: 0 26px 70px rgba(3, 13, 27, 0.58);
+
+  --ocean-route: #55c4d4;
+  --ocean-route-hi: #8fc5f2;
+  --ocean-amber: #e6b458;
+  --ocean-panel: #164675;
+  --ocean-card: #1a5082;
+  --ocean-line-strong: #5685b0;
+}
+
+html[data-theme="business"] body {
+  background:
+    radial-gradient(1200px 680px at 68% -12%, rgba(30, 96, 158, 0.30), transparent 68%),
+    radial-gradient(900px 520px at 12% 112%, rgba(16, 74, 122, 0.22), transparent 70%),
+    linear-gradient(180deg, #0b2d5c 0%, #08264a 58%, #061c38 100%);
+}
+
+html[data-theme="business"] .app::before { opacity: 0.08; }
+
+html[data-theme="business"] .topbar {
+  border-bottom-color: var(--atlas-line);
+  background: linear-gradient(180deg, rgba(11, 45, 92, 0.94), rgba(8, 38, 74, 0.92));
+}
+
+html[data-theme="business"] .brand-mark {
+  border-color: rgba(82, 169, 245, 0.34);
+  color: var(--atlas-accent-2);
+}
+html[data-theme="business"] .brand-mark::after { border-color: rgba(82, 169, 245, 0.10); }
+html[data-theme="business"] .brand-copy strong em { color: #718ba6; }
+html[data-theme="business"] .brand-copy small { color: #b3d8fa; }
+
+html[data-theme="business"] .nav-link:hover {
+  color: var(--atlas-text);
+  background: rgba(82, 169, 245, 0.055);
+}
+html[data-theme="business"] .nav-link.is-active::after { background: var(--atlas-accent-2); }
+
+html[data-theme="business"] .chip-isolated {
+  color: var(--atlas-accent-2);
+  border-color: rgba(82, 169, 245, 0.34);
+  background: rgba(22, 139, 255, 0.10);
+}
+html[data-theme="business"] .chip-isolated i {
+  background: var(--atlas-accent-2);
+  box-shadow: 0 0 0 3px rgba(82, 169, 245, 0.14);
+}
+html[data-theme="business"] .top-meta { color: #93acc5; }
+
+html[data-theme="business"] .scene {
+  background:
+    radial-gradient(1100px 540px at 50% 8%, rgba(38, 116, 178, 0.26), transparent 66%),
+    linear-gradient(180deg, #08264a 0%, #071f3d 55%, #061830 100%);
+}
+
+html[data-theme="business"] .scene-copy h1 { color: var(--atlas-text); }
+html[data-theme="business"] .scene-copy h1 em { color: #bfe6ff; }
+html[data-theme="business"] .lede { color: rgba(188, 212, 234, 0.82); }
+html[data-theme="business"] .eyebrow { color: #5aa9e0; }
+html[data-theme="business"] .scene-stat span { color: var(--atlas-text); }
+html[data-theme="business"] .scene-stat small { color: #93acc5; }
+html[data-theme="business"] .scene-hint { color: rgba(143, 169, 196, 0.75); }
+html[data-theme="business"] .mouse-glyph { border-color: rgba(82, 169, 245, 0.4); }
+html[data-theme="business"] .mouse-glyph::after { background: var(--atlas-accent-2); }
+
+html[data-theme="business"] .index-bar {
+  border-color: var(--atlas-line);
+  background: linear-gradient(180deg, rgba(16, 70, 117, 0.94), rgba(8, 38, 74, 0.97));
+  box-shadow: 0 18px 42px rgba(1, 7, 16, 0.5);
+}
+html[data-theme="business"] .index-head { border-right-color: var(--atlas-line); }
+html[data-theme="business"] .index-label { color: #c2d2e3; }
+html[data-theme="business"] .index-sub { color: #93acc5; }
+html[data-theme="business"] .exhibit-card { color: #93acc5; }
+html[data-theme="business"] .exhibit-card:hover {
+  background: rgba(82, 169, 245, 0.06);
+  color: #d7ecff;
+}
+html[data-theme="business"] .exhibit-card.is-active {
+  background: linear-gradient(180deg, rgba(22, 139, 255, 0.20), rgba(22, 139, 255, 0.03) 74%);
+  color: #f4f8fc;
+}
+html[data-theme="business"] .ex-no { color: #52a9f5; }
+html[data-theme="business"] .ex-cat { color: #718ba6; }
+html[data-theme="business"] .ex-caption { color: #93acc5; }
+
+html[data-theme="business"] .detail {
+  background:
+    linear-gradient(165deg, rgba(22, 70, 117, 0.98), rgba(8, 38, 74, 0.99) 74%);
+  border-color: rgba(154, 196, 232, 0.22);
+  border-left-color: var(--cat, rgba(154, 196, 232, 0.5));
+}
+html[data-theme="business"] .detail::before {
+  background: linear-gradient(180deg, var(--cat, var(--atlas-accent-2)), transparent);
+}
+html[data-theme="business"] .detail-close {
+  border-color: var(--atlas-line);
+  color: #93acc5;
+}
+html[data-theme="business"] .detail-close:hover {
+  color: var(--atlas-text);
+  border-color: rgba(82, 169, 245, 0.42);
+}
+html[data-theme="business"] .detail-scroll {
+  scrollbar-color: rgba(82, 169, 245, 0.26) transparent;
+}
+html[data-theme="business"] .detail-scroll::-webkit-scrollbar-thumb {
+  background: rgba(82, 169, 245, 0.24);
+}
+html[data-theme="business"] .detail-no {
+  color: #52a9f5;
+  border-color: rgba(82, 169, 245, 0.34);
+}
+html[data-theme="business"] .detail-head h2 { color: #f4f8fc; }
+html[data-theme="business"] .detail-en { color: #93acc5; }
+html[data-theme="business"] .detail-summary { color: #bcd4ea; }
+
+html[data-theme="business"] .btn-primary {
+  background: #0f6fd1;
+  color: #f4fbff;
+}
+html[data-theme="business"] .btn-primary:hover { background: #168bff; }
+html[data-theme="business"] .btn-ghost {
+  border-color: rgba(154, 196, 232, 0.24);
+  color: #c6dcf0;
+}
+html[data-theme="business"] .btn-ghost:hover {
+  border-color: rgba(82, 169, 245, 0.45);
+  background: rgba(82, 169, 245, 0.07);
+}
+
+html[data-theme="business"] .section-head { border-bottom-color: var(--atlas-line); }
+html[data-theme="business"] .section-head h3 { color: #d9e8f5; }
+html[data-theme="business"] .section-head span { color: #93acc5; }
+html[data-theme="business"] .fact-list li { border-color: var(--atlas-line-soft); }
+html[data-theme="business"] .fact-list li::before { background: var(--atlas-accent-2); }
+html[data-theme="business"] .fact-list .fact-meta { color: #93acc5; }
+html[data-theme="business"] .route-row { border-color: var(--atlas-line-soft); }
+html[data-theme="business"] .route-row .rr-name { color: #e2f2ff; }
+html[data-theme="business"] .route-row .rr-meta { color: #718ba6; }
+html[data-theme="business"] .route-row button {
+  border-color: rgba(154, 196, 232, 0.26);
+  color: #bcd4ea;
+}
+html[data-theme="business"] .route-row button:hover {
+  color: #f4f8fc;
+  border-color: rgba(82, 169, 245, 0.45);
+}
+
+html[data-theme="business"] .badge-formal {
+  color: #9fe0c2;
+  border-color: rgba(127, 209, 168, 0.32);
+  background: rgba(127, 209, 168, 0.09);
+}
+html[data-theme="business"] .badge-mixed {
+  color: var(--atlas-warn);
+  border-color: rgba(240, 180, 94, 0.38);
+  background: rgba(240, 180, 94, 0.10);
+}
+html[data-theme="business"] .badge-hidden {
+  color: #c9a7a2;
+  border-color: rgba(201, 167, 162, 0.3);
+  background: rgba(201, 167, 162, 0.07);
+}
+html[data-theme="business"] .badge-plain { color: #718ba6; }
+
+html[data-theme="business"] .source-chip {
+  border-color: rgba(154, 196, 232, 0.22);
+  color: #93acc5;
+}
+html[data-theme="business"] .source-chip strong { color: #c2d2e3; }
+html[data-theme="business"] .detail-note { color: #718ba6; }
+
+html[data-theme="business"] .route-shell { border-color: var(--atlas-line); }
+html[data-theme="business"] .route-head { border-bottom-color: var(--atlas-line); }
+html[data-theme="business"] .route-title-wrap h2 { color: #f4f8fc; }
+html[data-theme="business"] .route-lede { color: #9fbdd9; }
+html[data-theme="business"] .back-btn {
+  border-color: rgba(154, 196, 232, 0.26);
+  color: #bcd4ea;
+}
+html[data-theme="business"] .back-btn:hover {
+  color: #f4f8fc;
+  border-color: rgba(82, 169, 245, 0.45);
+}
+html[data-theme="business"] .route-controls .ghost-btn {
+  border-color: rgba(154, 196, 232, 0.26);
+  color: #bcd4ea;
+}
+html[data-theme="business"] .route-controls .ghost-btn:hover {
+  color: #f4f8fc;
+  border-color: rgba(82, 169, 245, 0.45);
+}
+html[data-theme="business"] .route-controls .ghost-btn.is-on {
+  color: var(--atlas-accent-2);
+  border-color: rgba(82, 169, 245, 0.45);
+  background: rgba(22, 139, 255, 0.12);
+}
+html[data-theme="business"] .route-tip { color: #718ba6; }
+
+html[data-theme="business"] .rm-tab { color: #93acc5; }
+html[data-theme="business"] .rm-tab:hover {
+  color: #eaf5ff;
+  background: rgba(82, 169, 245, 0.06);
+}
+html[data-theme="business"] .rm-tab.is-active {
+  color: #f4f8fc;
+  background: rgba(22, 139, 255, 0.16);
+}
+html[data-theme="business"] .rm-tab.is-active::after { background: var(--atlas-accent-2); }
+
+html[data-theme="business"] .rm-stagewrap {
+  background:
+    radial-gradient(900px 400px at 50% 4%, rgba(34, 110, 170, 0.16), transparent 68%),
+    linear-gradient(180deg, rgba(8, 31, 54, 0.5), rgba(4, 14, 27, 0.2));
+  border-color: var(--atlas-line);
+}
+html[data-theme="business"] .rm-lane-bg { background: rgba(10, 38, 64, 0.34); }
+html[data-theme="business"] .rm-lane-bg.is-alt { background: rgba(8, 29, 50, 0.2); }
+html[data-theme="business"] .rm-lane-guide { border-top-color: rgba(154, 196, 232, 0.14); }
+html[data-theme="business"] .rm-lane-guide.is-alt { border-top-color: rgba(240, 180, 94, 0.28); }
+html[data-theme="business"] .rm-lane-head { color: #93acc5; }
+html[data-theme="business"] .rm-lane-head:hover { color: #f4f8fc; }
+html[data-theme="business"] .rm-lane-head .lh-sub { color: #93acc5; }
+
+html[data-theme="business"] .rm-svg .edge-shadow { stroke: rgba(0, 8, 16, 0.6); }
+html[data-theme="business"] .rm-svg .edge { stroke: rgba(84, 160, 208, 0.62); }
+html[data-theme="business"] .rm-svg .edge.is-alt {
+  stroke: rgba(154, 196, 232, 0.55);
+  stroke-dasharray: 5 4;
+}
+html[data-theme="business"] .rm-svg .edge.is-byproduct {
+  stroke: rgba(96, 168, 180, 0.48);
+  stroke-width: 1;
+}
+html[data-theme="business"] .rm-svg .edge.is-blend {
+  stroke: rgba(224, 164, 94, 0.72);
+  stroke-width: 1.25;
+}
+html[data-theme="business"] .rm-svg .edge.is-treatment { stroke: rgba(140, 190, 220, 0.5); }
+html[data-theme="business"] .rm-svg .edge.is-related { stroke: var(--atlas-accent-2); }
+html[data-theme="business"] .rm-edge-group.is-related .edge { stroke: var(--atlas-accent-2); }
+
+html[data-theme="business"] .rm-node {
+  background: linear-gradient(180deg, rgba(18, 58, 94, 0.94), rgba(9, 32, 55, 0.96));
+  border-color: rgba(154, 196, 232, 0.20);
+  box-shadow: 0 6px 16px rgba(1, 8, 16, 0.32);
+}
+html[data-theme="business"] .rm-node:hover {
+  border-color: rgba(82, 169, 245, 0.5);
+  background: linear-gradient(180deg, rgba(23, 70, 112, 0.96), rgba(11, 38, 64, 0.97));
+}
+html[data-theme="business"] .rm-node.is-product {
+  background: linear-gradient(180deg, rgba(224, 164, 94, 0.18), rgba(15, 47, 76, 0.96));
+  border-color: rgba(224, 164, 94, 0.5);
+}
+html[data-theme="business"] .rm-node.is-blend {
+  background: linear-gradient(180deg, rgba(224, 164, 94, 0.22), rgba(15, 47, 76, 0.96));
+  border-color: rgba(224, 164, 94, 0.55);
+}
+html[data-theme="business"] .rm-node.is-selected {
+  border-color: var(--atlas-accent-2);
+  box-shadow: 0 0 0 1px rgba(82, 169, 245, 0.4), 0 10px 26px rgba(2, 10, 20, 0.5);
+}
+html[data-theme="business"] .rm-node.is-related { border-color: rgba(82, 169, 245, 0.3); }
+html[data-theme="business"] .rm-node .nt { color: #7fa8c8; }
+html[data-theme="business"] .rm-node .nl { color: #e2f2ff; }
+html[data-theme="business"] .rm-node .ns { color: #93acc5; }
+html[data-theme="business"] .rm-node.is-pending { border-color: rgba(240, 180, 94, 0.5); }
+html[data-theme="business"] .rm-node.is-pending::after { color: var(--atlas-warn); }
+html[data-theme="business"] .rm-node.is-placeholder {
+  border-color: rgba(240, 180, 94, 0.55);
+  background: rgba(240, 180, 94, 0.06);
+}
+html[data-theme="business"] .rm-node.is-placeholder .nl { color: #f0c68e; }
+html[data-theme="business"] .rm-node.is-placeholder .nt { color: #d9a05e; }
+
+html[data-theme="business"] .rm-edge-label { color: #b3d8fa; }
+html[data-theme="business"] .rm-note {
+  background: rgba(7, 24, 43, 0.78);
+  border-color: rgba(154, 196, 232, 0.16);
+  color: #93acc5;
+}
+html[data-theme="business"] .rm-note strong { color: #c2d2e3; }
+html[data-theme="business"] .rm-data-note {
+  background: rgba(11, 45, 92, 0.88);
+  border-color: rgba(154, 196, 232, 0.18);
+  color: #93acc5;
+}
+html[data-theme="business"] .rm-data-note b { color: #bcd4ea; }
+html[data-theme="business"] .rm-placeholder-note {
+  background: rgba(240, 180, 94, 0.07);
+  border-color: rgba(240, 180, 94, 0.4);
+  color: #d9b07a;
+}
+html[data-theme="business"] .rm-placeholder-note b { color: #f0c68e; }
+
+html[data-theme="business"] .rm-foot { border-top-color: var(--atlas-line); }
+html[data-theme="business"] .rm-legend .lg-title { color: #718ba6; }
+html[data-theme="business"] .lg-item { color: #93acc5; }
+html[data-theme="business"] .lg-line { border-top-color: rgba(82, 169, 245, 0.5); }
+html[data-theme="business"] .lg-line.is-alt { border-top-color: rgba(154, 196, 232, 0.55); }
+html[data-theme="business"] .lg-line.is-byproduct { border-top-color: rgba(96, 168, 180, 0.65); }
+html[data-theme="business"] .lg-line.is-blend { border-top-color: rgba(224, 164, 94, 0.8); }
+html[data-theme="business"] .lg-node { border-color: rgba(154, 196, 232, 0.34); }
+html[data-theme="business"] .rm-source { color: #93acc5; }
+html[data-theme="business"] .rm-source b { color: #93acc5; }
+html[data-theme="business"] .rm-empty { color: #93acc5; }
+
+html[data-theme="business"] .node-card {
+  background: linear-gradient(170deg, rgba(26, 80, 130, 0.98), rgba(8, 38, 74, 0.99));
+  border-color: rgba(154, 196, 232, 0.22);
+  box-shadow: 0 18px 48px rgba(1, 8, 18, 0.55);
+}
+html[data-theme="business"] .node-card .nc-close { color: #93acc5; }
+html[data-theme="business"] .node-card .nc-type { color: #52a9f5; }
+html[data-theme="business"] .node-card h3 { color: #f4f8fc; }
+html[data-theme="business"] .node-card .nc-desc { color: #bcd4ea; }
+html[data-theme="business"] .node-card .nc-section h4 { color: #d9e8f5; }
+html[data-theme="business"] .node-card .nc-list { color: #c2d2e3; }
+html[data-theme="business"] .node-card .nc-list li span:first-child { color: #93acc5; }
+html[data-theme="business"] .node-card .nc-source { color: #93acc5; }
+
+html[data-theme="business"] .app-foot {
+  border-top-color: var(--atlas-line);
+  background: rgba(8, 38, 74, 0.94);
+  color: #93acc5;
+}
+html[data-theme="business"] .app-foot code { color: #b3d8fa; }
+html[data-theme="business"] .dot-ok {
+  background: #7fd1a8;
+  box-shadow: 0 0 0 3px rgba(127, 209, 168, 0.12);
+}
+html[data-theme="business"] .toast {
+  background: rgba(16, 70, 117, 0.96);
+  border-color: rgba(82, 169, 245, 0.3);
+  color: #eaf5ff;
+}
+
+html[data-theme="business"] code { color: #c2d2e3; }
+html[data-theme="business"] ::selection { background: rgba(22, 139, 255, 0.35); color: #f4fbff; }
+
+/* 分类色：只用于细环/标签；保留原分类色，避免整屏蓝化 */
+html[data-theme="business"] .ex-no { color: #93acc5; }
+
+/* ==========================================================================
+ * Business Tech Blue tuning (2026-12-02)
+ * 分层蓝：背景 #0B2D5C / 3D #08264A / 面板 #164675 / 卡片 #1A5082。
+ * 亮蓝只做交互；青蓝只做工艺流向；琥珀只做石油与待核验语义。
+ * ========================================================================== */
+html[data-theme="business"] .rm-svg .edge {
+  stroke: rgba(143, 197, 242, 0.56);
+  stroke-width: 1.35;
+}
+html[data-theme="business"] .rm-svg .edge.is-related {
+  stroke: #52a9f5;
+  stroke-width: 1.9;
+}
+html[data-theme="business"] .rm-svg .edge.is-alt {
+  stroke: rgba(230, 180, 88, 0.82);
+  stroke-width: 1.45;
+}
+html[data-theme="business"] .rm-svg .edge.is-byproduct {
+  stroke: rgba(85, 196, 212, 0.78);
+  stroke-width: 1.35;
+}
+html[data-theme="business"] .rm-svg .edge.is-blend {
+  stroke: rgba(230, 180, 88, 0.88);
+  stroke-width: 1.55;
+}
+html[data-theme="business"] .rm-svg .edge.is-treatment {
+  stroke: rgba(179, 216, 250, 0.62);
+  stroke-width: 1.3;
+}
+html[data-theme="business"] .rm-node {
+  background: linear-gradient(180deg, #1a5082, #164675);
+  border-color: #31577d;
+  box-shadow: 0 8px 18px rgba(3, 13, 27, 0.35), inset 0 1px 0 rgba(143, 197, 242, 0.12);
+}
+html[data-theme="business"] .rm-node:hover {
+  border-color: #5685b0;
+  background: linear-gradient(180deg, #205b91, #1a5082);
+}
+html[data-theme="business"] .rm-node .nt { color: #8fc5f2; }
+html[data-theme="business"] .rm-node .nl { color: #f4f8fc; }
+html[data-theme="business"] .rm-node .ns { color: #93acc5; }
+html[data-theme="business"] .rm-node.is-product {
+  background: linear-gradient(180deg, #23547f, #1a5082);
+  border-color: rgba(230, 180, 88, 0.72);
+}
+html[data-theme="business"] .rm-node.is-blend {
+  background: linear-gradient(180deg, #1f4c76, #183f68);
+  border-color: rgba(230, 180, 88, 0.6);
+}
+html[data-theme="business"] .rm-node.is-selected {
+  border-color: #52a9f5;
+  box-shadow: 0 0 0 2px rgba(82, 169, 245, 0.28), 0 10px 24px rgba(3, 13, 27, 0.5);
+}
+html[data-theme="business"] .rm-tab.is-active {
+  background: #2579cf;
+  border-color: #52a9f5;
+  color: #f4f8fc;
+}
+html[data-theme="business"] .btn-primary,
+html[data-theme="business"] .detail .btn-primary,
+html[data-theme="business"] .route-head .btn-primary {
+  background: #2579cf !important;
+  border-color: #52a9f5 !important;
+  color: #f4f8fc !important;
+}
+html[data-theme="business"] .btn-primary:hover,
+html[data-theme="business"] .detail .btn-primary:hover {
+  background: #388fe0 !important;
+}
+html[data-theme="business"] .exhibit-card.is-active {
+  background: linear-gradient(180deg, rgba(37, 121, 207, 0.30), rgba(37, 121, 207, 0.06) 74%);
+  box-shadow: inset 2px 0 0 #52a9f5;
+}
+html[data-theme="business"] .detail {
+  background: linear-gradient(165deg, rgba(22, 70, 117, 0.98), rgba(8, 38, 74, 0.99) 74%);
+}
+html[data-theme="business"] .index-bar {
+  background: linear-gradient(180deg, rgba(16, 70, 117, 0.94), rgba(8, 38, 74, 0.97));
+}
+html[data-theme="business"] .app-foot {
+  background: rgba(8, 38, 74, 0.92);
+}
+html[data-theme="business"] .rm-stagewrap {
+  background:
+    radial-gradient(760px 300px at 50% 0%, rgba(37, 121, 207, 0.18), transparent 70%),
+    linear-gradient(180deg, #0d345f, #092a50 58%, #071f3d);
+}
+html[data-theme="business"] .rm-stage {
+  background:
+    linear-gradient(180deg, rgba(16, 70, 117, 0.42), rgba(8, 38, 74, 0.66)),
+    repeating-linear-gradient(0deg, rgba(143, 197, 242, 0.045) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, rgba(143, 197, 242, 0.045) 0 1px, transparent 1px 26px);
+}

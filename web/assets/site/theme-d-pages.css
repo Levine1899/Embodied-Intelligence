@@ -121,3 +121,19 @@ a{color:var(--cyan);}
 .login-page .login-hint{color:#5e748b !important;}
 .login-page .login-hint a{color:#2367c8 !important;}
 
+
+/* D theme: chapter tree / video pages / rail hover */
+.ct, #chapter-tree{background:#fff!important;border-color:#e7ecf4!important;color:#171d2a!important;box-shadow:0 12px 36px rgba(65,103,170,.10)!important}
+.ct__title,.ct__heading,.ct h2,.ct__eyebrow,.ct__kicker{color:#171d2a!important}
+.ct__list,.ct__body,.ct__scroll{background:#fff!important}
+.ct__item,.ct__q,.ct a{color:#4c637a!important}
+.ct__item:hover,.ct__item.is-active,.ct__item[aria-current="true"]{background:#eef3ff!important;color:#1d4f9c!important;border-color:#b9c9f8!important}
+.ct__item.is-active .ct__q{color:#1d4f9c!important}
+.video-library,.video-feature,.video-layout,.video-list,.video-side,.video-detail,.video-quiz,.video-watch-heading{background:#fff!important;color:#171d2a!important}
+.video-frame{background:#f7f9ff!important;border-color:#e7ecf4!important}
+.video-categories button,.video-category{background:#f7f9ff!important;border-color:#e7ecf4!important;color:#4c637a!important}
+.video-categories button.is-active,.video-category.is-active{background:#eef3ff!important;color:#1d4f9c!important;border-color:#b9c9f8!important}
+.video-caption,.video-meta,.video-desc,.video-title,.video-quiz h3,.video-notice{color:#171d2a!important}
+.video-back,.video-pagination a,.video-pagination button{color:#1d4f9c!important}
+.rail__item:hover{background:rgba(116,87,245,.10)!important;color:#171d2a!important;border-radius:10px}
+.rail__item.is-active{background:rgba(116,87,245,.14)!important;color:#1d4f9c!important;border-radius:10px}

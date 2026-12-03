@@ -7,6 +7,44 @@
 
   var THREE = global.THREE;
 
+  /* 主题：默认暖墨；business 为「商务科技蓝」分层蓝原型。
+   * 产品材质色不随主题改变；琥珀仍只用于石油/待核验语义。 */
+  var THEMED = global.document.documentElement.getAttribute('data-theme') === 'business';
+  var THEME = THEMED ? {
+    sceneBg: 0x08264a,
+    hemiSky: 0x9cc4e4,
+    hemiGround: 0x04101e,
+    hemiIntensity: 0.62,
+    key: 0xfff4e6,
+    keyIntensity: 2.2,
+    fill: 0xa9c5df,
+    fillIntensity: 1.0,
+    rim: 0x55c4d4,
+    rimIntensity: 0.6,
+    under: 0x4f7fa3,
+    underIntensity: 0.3,
+    exposure: 1.02,
+    wall: 0x0a2b4f,
+    seam: 0xe6b458,
+    seamOpacity: 0.35,
+    pillar: 0x0a2038,
+    plinth: 0x123a61,
+    plinthTop: 0x1a5082,
+    plinthInset: 0x082642,
+    plinthSide: 0x0e3358,
+    floor: 0x0b2b50,
+    platform: 0x113b63,
+    platformEdge: 0x1f4a6e,
+    floorRing: 0x1e4f7c,
+    ringOpacity: 0.42,
+    dust: 0x8fc5f2,
+    dustOpacity: 0.30
+  } : null;
+
+  function themeColor(fallback, key) {
+    return THEME ? THEME[key] : fallback;
+  }
+
   var FRONT = [
     { productId: 'gasoline', x: -3.45, z: 1.52, row: 'front' },
     { productId: 'lpg', x: -1.15, z: 1.52, row: 'front' },
@@ -25,21 +63,33 @@
     c.height = 512;
     var ctx = c.getContext('2d');
     var g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#0d1216');
-    g.addColorStop(0.55, '#090d10');
-    g.addColorStop(1, '#050708');
+    if (THEMED) {
+      g.addColorStop(0, '#0a2b4f');
+      g.addColorStop(0.55, '#08264a');
+      g.addColorStop(1, '#061c38');
+    } else {
+      g.addColorStop(0, '#0d1216');
+      g.addColorStop(0.55, '#090d10');
+      g.addColorStop(1, '#050708');
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 1024, 512);
 
     var r = ctx.createRadialGradient(512, 190, 20, 512, 190, 420);
-    r.addColorStop(0, 'rgba(76, 92, 103, 0.22)');
-    r.addColorStop(0.45, 'rgba(46, 57, 65, 0.10)');
-    r.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    if (THEMED) {
+      r.addColorStop(0, 'rgba(40, 100, 160, 0.24)');
+      r.addColorStop(0.45, 'rgba(30, 78, 128, 0.12)');
+      r.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      r.addColorStop(0, 'rgba(76, 92, 103, 0.22)');
+      r.addColorStop(0.45, 'rgba(46, 57, 65, 0.10)');
+      r.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
     ctx.fillStyle = r;
     ctx.fillRect(0, 0, 1024, 512);
 
     /* 极细的横向墙缝，提供尺度感 */
-    ctx.strokeStyle = 'rgba(196, 173, 137, 0.055)';
+    ctx.strokeStyle = THEMED ? 'rgba(120, 180, 220, 0.10)' : 'rgba(196, 173, 137, 0.055)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, 358);
@@ -58,12 +108,12 @@
     c.height = 256;
     var ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 1024, 256);
-    ctx.fillStyle = 'rgba(206, 188, 160, 0.10)';
+    ctx.fillStyle = THEMED ? 'rgba(143, 197, 242, 0.14)' : 'rgba(206, 188, 160, 0.10)';
     ctx.textAlign = 'center';
     ctx.font = '500 84px "Times New Roman", Georgia, serif';
     ctx.fillText('PRODUCT ATLAS', 512, 118);
     ctx.font = '400 22px "Microsoft YaHei", sans-serif';
-    ctx.fillStyle = 'rgba(206, 188, 160, 0.075)';
+    ctx.fillStyle = THEMED ? 'rgba(143, 197, 242, 0.08)' : 'rgba(206, 188, 160, 0.075)';
     var s = '石 油 产 品 · 数 字 展 厅';
     ctx.fillText(s, 512, 168);
     var t = new THREE.CanvasTexture(c);
@@ -125,7 +175,7 @@
     renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.8));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = THEMED ? 1.02 : 1.0;
     renderer.domElement.setAttribute('aria-label', '石油产品数字展厅三维场景');
     renderer.domElement.setAttribute('role', 'img');
     this.container.appendChild(renderer.domElement);
@@ -133,30 +183,35 @@
   };
 
   AtlasHall.prototype.initScene = function () {
+    var bg = themeColor(0x070a0d, 'sceneBg');
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070a0d);
-    this.scene.fog = new THREE.FogExp2(0x070a0d, 0.028);
+    this.scene.background = new THREE.Color(bg);
+    this.scene.fog = new THREE.FogExp2(bg, 0.028);
 
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 80);
     this.camera.position.set(0, 3.46, 10.7);
     this.camera.lookAt(0, this.cam.lookY, 0);
 
-    var hemi = new THREE.HemisphereLight(0x9fb3c0, 0x090b0d, 0.55);
+    var hemi = new THREE.HemisphereLight(
+      themeColor(0x9fb3c0, 'hemiSky'),
+      themeColor(0x090b0d, 'hemiGround'),
+      THEMED ? THEME.hemiIntensity : 0.55
+    );
     this.scene.add(hemi);
 
-    var key = new THREE.DirectionalLight(0xe6edf4, 2.0);
+    var key = new THREE.DirectionalLight(themeColor(0xe6edf4, 'key'), THEMED ? THEME.keyIntensity : 2.0);
     key.position.set(3.8, 6.2, 6.5);
     this.scene.add(key);
 
-    var fill = new THREE.DirectionalLight(0x9fc2da, 1.0);
+    var fill = new THREE.DirectionalLight(themeColor(0x9fc2da, 'fill'), THEMED ? THEME.fillIntensity : 1.0);
     fill.position.set(-6.2, 3.8, 3.5);
     this.scene.add(fill);
 
-    var rim = new THREE.DirectionalLight(0xc9a67c, 0.75);
+    var rim = new THREE.DirectionalLight(themeColor(0xc9a67c, 'rim'), THEMED ? THEME.rimIntensity : 0.75);
     rim.position.set(-1.5, 3.0, -7.0);
     this.scene.add(rim);
 
-    var under = new THREE.DirectionalLight(0x6d7f8c, 0.35);
+    var under = new THREE.DirectionalLight(themeColor(0x6d7f8c, 'under'), THEMED ? THEME.underIntensity : 0.35);
     under.position.set(0, -2, 4);
     this.scene.add(under);
 
@@ -167,6 +222,26 @@
   AtlasHall.prototype.buildArchitecture = function () {
     var lib = this.lib;
     var M = lib.materials;
+
+    /* business：只替换“环境”材质；产品与黄铜/分类色保持原样（保留琥珀语义）。 */
+    if (THEMED) {
+      M.floor.color.setHex(0x0b2b50);
+      M.floor.roughness = 0.62;
+      M.floor.metalness = 0.12;
+      M.platform.color.setHex(0x113b63);
+      M.platform.roughness = 0.66;
+      M.platform.metalness = 0.10;
+      M.platformEdge.color.setHex(0x1f4a6e);
+      M.wall.color.setHex(0x0a2b4f);
+      M.plinth.color.setHex(0x123a61);
+      M.plinthSide.color.setHex(0x0e3358);
+      M.plinthTop.color.setHex(0x1a5082);
+      M.plinthInset.color.setHex(0x082642);
+      M.floorRing.color.setHex(0x1e4f7c);
+      M.floorRing.opacity = 0.42;
+      M.dust.color.setHex(0x8fc5f2);
+      M.dust.opacity = 0.30;
+    }
 
     /* 地面 */
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 34), M.floor);
@@ -225,8 +300,12 @@
     stepEdge.position.set(0, 0.458, -1.095);
     this.scene.add(stepEdge);
 
-    /* 台基前沿的一条细暖光 */
-    var seamMat = new THREE.MeshBasicMaterial({ color: 0xb8844c, transparent: true, opacity: 0.30 });
+    /* 台基前沿的一条细光：暖色版是琥珀，ocean 版是低饱和青蓝 */
+    var seamMat = new THREE.MeshBasicMaterial({
+      color: themeColor(0xb8844c, 'seam'),
+      transparent: true,
+      opacity: THEMED ? THEME.seamOpacity : 0.30
+    });
     var seam = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.006, 0.008), seamMat);
     seam.position.set(0, 0.452, -1.10);
     this.scene.add(seam);
@@ -247,7 +326,11 @@
     this._dustGeo = dustGeo;
 
     /* 四周的暗色柱脚，给空间边界 */
-    var pillarMat = new THREE.MeshStandardMaterial({ color: 0x0f1417, roughness: 0.82, metalness: 0.1 });
+    var pillarMat = new THREE.MeshStandardMaterial({
+      color: themeColor(0x0f1417, 'pillar'),
+      roughness: 0.82,
+      metalness: 0.1
+    });
     [-7.4, 7.4].forEach(function (x) {
       var p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7, 0.9), pillarMat);
       p.position.set(x, 3.5, -6.6);
