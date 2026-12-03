@@ -1,8 +1,8 @@
 /* Unified light-blue palette: one base, no white/black patchwork. */
-:root{--bg:#EAF3FF;--bg-2:#F7FBFF;--surface:#F7FBFF;--surface-2:#EDF5FF;--tint:#E4EFFF;--tint-2:#D9E9FF;--line:#CFE0F5;--line-2:#BBD4F0;--line-strong:#8FB8E8;--text:#10233F;--text-2:#2B4668;--muted:#4A6685;--faint:#6E88A6;--dim:#5C7896;--accent:#2367C8;--accent-2:#2367C8;--accent-ink:#1D5FB8;--accent-grad:linear-gradient(135deg,#7457F5,#4B67D8 52%,#1D72D8);--violet:#8B7BE8;--cyan:#2E9FC4;--selected:#2367C8;--amber:#8A5A12;--ok:#2F8F6E;--warn:#A66A12;--danger:#B94A4F;--shadow:0 16px 42px rgba(31,67,120,.12);--shadow-sm:0 8px 22px rgba(31,67,120,.08)}
+:root{--bg:#EAF3FF;--bg-2:#DCEBFF;--surface:#EDF6FF;--surface-2:#E2F0FF;--tint:#D6E8FF;--tint-2:#C9E0FF;--line:#C2D9F2;--line-2:#A9C9EA;--line-strong:#7FAEDF;--text:#10233F;--text-2:#2B4668;--muted:#4A6685;--faint:#6E88A6;--dim:#5C7896;--accent:#2367C8;--accent-2:#2367C8;--accent-ink:#1D5FB8;--accent-grad:#1D4F9C;--violet:#8B7BE8;--cyan:#2E9FC4;--selected:#2367C8;--amber:#8A5A12;--ok:#2F8F6E;--warn:#A66A12;--danger:#B94A4F;--shadow:0 16px 42px rgba(31,67,120,.12);--shadow-sm:0 8px 22px rgba(31,67,120,.08)}
 html,body{background:var(--bg)!important;color:var(--text)!important;color-scheme:light}
 body{background:var(--bg)!important}
-.site-head,header{background:var(--bg-2)!important;border-color:var(--line)!important;box-shadow:none!important}
+.site-head,header{background:linear-gradient(180deg,#D8E9FF,#CFE3FF)!important;border-color:var(--line)!important;box-shadow:none!important}
 .site-head a,.site-head nav a,.brand span,.brand small,.auth-user__name{color:var(--text)!important}
 .site-head nav a:hover,.site-head nav a.is-active{color:var(--accent)!important}
 main,section,article,aside,.page,.wrap{background-color:transparent!important}
@@ -10,12 +10,12 @@ main,section,article,aside,.page,.wrap{background-color:transparent!important}
 input,textarea,select{background:#fff!important;color:var(--text)!important;border-color:var(--line-2)!important}
 input::placeholder,textarea::placeholder{color:var(--faint)!important}
 a{color:var(--accent)}
-.btn-primary,.login-submit,#fc-send{background:var(--accent-grad)!important;color:#fff!important;border-color:transparent!important}
+.btn-primary,.login-submit,#fc-send{background:#1D4F9C!important;color:#fff!important;border-color:transparent!important}
 .rail{background:var(--surface)!important;border-color:var(--line)!important;box-shadow:var(--shadow)!important}
 .rail__item,.rail__num,.rail__label{color:var(--text)!important}
 .rail__item:hover{background:var(--tint)!important;color:var(--accent)!important}
 .rail__item.is-active{background:var(--tint-2)!important;color:var(--accent)!important}
-.rail__item.is-active .rail__num{background:var(--accent)!important;color:#fff!important}
+.rail__item.is-active .rail__num{background:#1D4F9C!important;color:#fff!important}
 .stage{background:var(--bg) url('../tower/hero-tower-d.png') center/contain no-repeat!important;border-color:var(--line)!important}
 .stage::before{display:none!important}
 .stage > img.poster,.stage > video{display:none!important}
@@ -49,3 +49,97 @@ a{color:var(--accent)}
 .login-card{background:var(--surface)!important;border-color:var(--line)!important}
 .login-card h2,.login-lead,.login-card label{color:var(--text)!important}
 .login-hint,.login-sub{color:var(--muted)!important}
+/* Reference scheme: blue header, solid deep-blue primary, white secondary */
+.site-head,header{box-shadow:0 1px 0 #C2D9F2!important}
+.site-head nav a.is-active{background:#EAF3FF!important;color:#1D4F9C!important}
+.btn-secondary,.login-secondary{background:#fff!important;color:#1D4F9C!important;border-color:#A9C9EA!important}
+.login-card,.card,.panel,.video-feature,.video-layout,.video-list,.video-frame,.video-quiz,.ct,.workspace,.materials,.sheet-stage,.demo-card,.askbar,.composer,.hintbox,.kb-card,.explore-row,.chapter-card{background:#EDF6FF!important}
+
+/* ---- final audit fixes: page-local palettes must not win ---- */
+html body .btn-primary,
+html body .generate-btn,
+html body #go{
+  background:#1D4F9C!important;color:#fff!important;border-color:#1D4F9C!important;
+  box-shadow:0 6px 16px rgba(29,79,156,.22)!important;
+}
+html body .btn-primary svg,html body #go svg{color:#fff!important;stroke:#fff!important}
+html body .btn-outline,
+html body .btn-ghost,
+html body .btn-secondary,
+html body .login-secondary{
+  background:#fff!important;color:#1D4F9C!important;border-color:#A9C9EA!important;
+}
+html body .btn-outline:hover,html body .btn-ghost:hover,html body .btn-secondary:hover{
+  background:#DCEBFF!important;border-color:#1D4F9C!important;
+}
+/* 写作页局部 --amber 会把主按钮染成棕色 */
+html body .workspace{--amber:#1D4F9C!important;--amber-2:#1D4F9C!important}
+html body .workspace .btn-primary{background:#1D4F9C!important;color:#fff!important}
+html body .workspace .btn-outline{border-color:#A9C9EA!important;color:#1D4F9C!important}
+html body .workspace .styles button,
+html body .workspace .genre,
+html body .workspace .style-chip{
+  background:#fff!important;color:#2B4668!important;border-color:#C2D9F2!important;
+}
+html body .workspace .styles button.is-active,
+html body .workspace .genre.is-active,
+html body .workspace .style-chip.is-active,
+html body .workspace .genres button[aria-pressed="true"]{
+  background:#1D4F9C!important;color:#fff!important;border-color:#1D4F9C!important;
+}
+html body .workspace .btn-primary:disabled,
+html body .workspace .btn-primary[disabled]{
+  background:#8FB0D8!important;color:#fff!important;border-color:#8FB0D8!important;
+}
+/* 视频卡片白色子层 */
+html body .video-card,
+html body .video-card__body,
+html body .video-card__meta,
+html body .video-list li,
+html body .video-list a,
+html body .video-thumb,
+html body .video-row{
+  background:#EDF6FF!important;color:#10233F!important;border-color:#C2D9F2!important;
+}
+html body .video-card h3,html body .video-card p,html body .video-list a{color:#10233F!important}
+html body .video-category.is-active{background:#1D4F9C!important;color:#fff!important}
+/* 登录页右半区也要蓝底 */
+html body .login-panel{background:#EAF3FF!important}
+html body .login-shell{background:#EAF3FF!important}
+/* 3D 画布标题：深色画面上用浅字 */
+html body .scene-title h1{color:#F5FAFF!important;text-shadow:0 2px 18px rgba(4,20,40,.85)!important}
+html body .scene-title h1 span{color:#F5B84A!important}
+html body .scene-title p{color:#DCEBFF!important;text-shadow:0 1px 12px rgba(4,20,40,.9)!important}
+/* hover: 子元素一起变，避免只变底色 */
+html body .rail__item:hover,
+html body .rail__item:hover .rail__label,
+html body .rail__item:hover .rail__num,
+html body .rail__item:hover .rail__sub{color:#1D4F9C!important}
+html body .rail__item:hover{background:#DCEBFF!important;box-shadow:inset 3px 0 0 #1D4F9C!important}
+html body .rail__item.is-active,
+html body .rail__item.is-active .rail__label,
+html body .rail__item.is-active .rail__num,
+html body .rail__item.is-active .rail__sub{color:#1D4F9C!important}
+/* 低对比辅助文字 */
+html body .hint,html body .meta,html body .note,html body .muted,html body .sub{color:#4A6685!important}
+/* 统一底色：header 与页面同一色，不再用两段蓝 */
+html body .site-head,html body header.site-head{
+  background:#EAF3FF!important;background-image:none!important;
+  border-bottom-color:#C2D9F2!important;
+}
+html body .page-heading,html body .hero-band,html body .write-hero{
+  background:#EAF3FF!important;background-image:none!important;border-color:transparent!important;
+}
+/* 写作页体裁：未选深字可读，选中白字 */
+html body .workspace .genres button:not([aria-pressed="true"]),
+html body .workspace .chips button:not([aria-pressed="true"]),
+html body .workspace .genres button[aria-pressed="false"]{
+  background:#fff!important;color:#2B4668!important;border-color:#C2D9F2!important;
+}
+html body .workspace .genres button[aria-pressed="true"]{
+  background:#1D4F9C!important;color:#fff!important;border-color:#1D4F9C!important;
+}
+html body .workspace .genres button:disabled,
+html body .workspace .genres button[disabled]{
+  background:#F4F8FD!important;color:#7B8CA3!important;border-color:#D8E2F2!important;
+}
