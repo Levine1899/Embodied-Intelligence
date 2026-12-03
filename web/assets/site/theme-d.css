@@ -1,0 +1,247 @@
+/* ============================================================
+   D 方案 · 云端轻科技蓝紫
+   S1 staging layer：只覆盖颜色/表面/阴影，不改布局与结构。
+   加载顺序：tokens.css → 页面内联/共享 CSS → 本文件。
+   ============================================================ */
+
+/* 色值已上移到 tokens.css；本文件保留页面级覆盖。 */
+
+/* ---------- 基础壳层 ---------- */
+body{
+  background:var(--bg);
+  color:var(--text);
+}
+body::after{
+  opacity:.012;
+  mix-blend-mode:multiply;
+}
+::selection{background:rgba(116,87,245,.18);color:var(--text);}
+:focus-visible{outline-color:var(--violet);}
+
+/* ============================================================
+   首页：浅色边缘 + 真实视频居中 + 白色 rail 卡
+   ============================================================ */
+/* 真实影像收进一张深色展示卡：浅色页面负责“云端”，
+   影像本身保持原对比度，不再被白色蒙层洗淡。 */
+.cover{background:var(--bg);}
+.stage{
+  position:absolute;
+  left:36px;
+  right:36px;
+  top:92px;
+  bottom:24px;
+  background:#d9e9f4;
+  border-radius:28px;
+  overflow:hidden;
+  box-shadow:0 26px 70px rgba(65,103,170,.20);
+}
+
+/* 模型本体保持原色；使用真实 3D 场景的完整渲染图（含地面），
+   浅色底与页面融合，不做抠图、不做反相。 */
+.stage{
+  background:#eaf5ff url('../tower/hero-tower-d.png') center/contain no-repeat;
+}
+.stage > img.poster, .stage > video{display:none !important;}
+
+.stage::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:2;
+  pointer-events:none;
+  border-radius:inherit;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  background:linear-gradient(180deg,rgba(243,248,255,.10),transparent 20%,transparent 76%,rgba(243,248,255,.26));
+}
+.cover::after{
+  background:none;
+}
+.top{
+  color:var(--text);
+  background:none;
+}
+.brand b{color:var(--text);}
+.brand small{color:var(--muted);}
+.auth-user__name{color:var(--text-2);}
+.auth-user__logout{
+  color:var(--text-2);
+  border-color:var(--line-2);
+  background:transparent;
+}
+.auth-user__logout:hover{
+  color:var(--accent-ink);
+  border-color:var(--accent);
+}
+@media (max-width:900px){
+  .stage{left:14px;right:14px;top:14px;bottom:14px;border-radius:20px;}
+}
+.brand b{color:var(--text);}
+.brand small{color:var(--muted);}
+
+.rail-wrap{
+  background:rgba(255,255,255,.88);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:22px 22px 18px;
+  box-shadow:0 18px 48px rgba(52,86,140,.14);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+}
+.rail-eyebrow{color:var(--muted);}
+.rail{border-left:1px solid var(--line);}
+.rail::before{background:linear-gradient(180deg,var(--accent),rgba(40,121,216,0));}
+.rail__item{
+  border-bottom:1px solid var(--line);
+  color:var(--text-2);
+}
+.rail__item:hover,
+.rail__item.is-active{color:var(--accent-ink);}
+.rail__item.is-active::before{
+  background:var(--accent);
+  box-shadow:0 0 0 4px rgba(40,121,216,.14);
+}
+.rail__num{color:var(--faint);}
+.rail__item.is-active .rail__num{color:var(--accent);}
+
+/* 右上角账号 */
+.auth-user__name{color:var(--text-2);}
+.auth-user__name::before{background:var(--ok);box-shadow:0 0 0 3px rgba(73,182,138,.15);}
+.auth-user__logout{border-color:var(--line-2);color:var(--text-2);}
+.auth-user__logout:hover{border-color:var(--accent);color:var(--accent-ink);}
+
+/* ============================================================
+   章节页：浅色纸面 + 深色图示展示窗
+   ============================================================ */
+.top{border-bottom-color:var(--line);}
+nav.main a{color:var(--text-2);}
+nav.main a:hover{color:var(--accent-ink);}
+nav.main a[aria-current]{color:var(--text);border-bottom-color:var(--accent);}
+.issue{color:var(--faint);}
+.crumbs{color:var(--faint);}
+.crumbs a{color:var(--muted);}
+.ch-head{border-bottom-color:var(--line);}
+.ch-head .no{color:var(--violet);}
+.ch-head .q{color:var(--accent-ink);}
+.back3d{color:var(--accent-ink);border-bottom-color:var(--line-strong);}
+.back3d:hover{color:var(--accent);border-bottom-color:var(--accent);}
+.stage2d{
+  background:#0b1733;
+  border-color:var(--line);
+  border-radius:18px;
+  box-shadow:var(--shadow-card);
+}
+.stage2d svg{background:#0b1733;}
+.stage2d figcaption{
+  background:#fff;
+  border-top-color:var(--line);
+  color:var(--muted);
+}
+.kp li{border-bottom-color:var(--line);color:var(--text-2);}
+.kp li::before{color:var(--violet);}
+.note{color:var(--faint);}
+.panel{
+  background:var(--surface);
+  border-color:var(--line);
+  border-radius:18px;
+  box-shadow:var(--shadow-card);
+}
+.panel h3{color:var(--text);}
+.panel p{color:var(--muted);}
+.btn{
+  color:var(--text);
+  border-color:var(--line-2);
+  background:#fff;
+  border-radius:12px;
+  box-shadow:0 4px 14px rgba(65,103,170,.06);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent-ink);}
+.sources .src{border-bottom-color:var(--line);}
+.sources .src b{color:var(--text-2);}
+.sources .src span{color:var(--faint);}
+.sources .src a{color:var(--accent-ink);border-bottom-color:var(--line-2);}
+
+/* ============================================================
+   登录页：左侧深蓝影像 + 右侧白卡
+   ============================================================ */
+.login-page{background:var(--bg);color:var(--text);}
+.login-visual{background:#0b1733;}
+.login-visual__scrim{
+  background:
+    linear-gradient(180deg,rgba(6,16,38,.70) 0%,rgba(6,16,38,.28) 42%,rgba(6,16,38,.86) 100%),
+    radial-gradient(110% 80% at 20% 14%,rgba(116,87,245,.28) 0%,rgba(11,23,51,0) 60%),
+    linear-gradient(90deg,rgba(6,16,38,.55) 0%,rgba(6,16,38,.08) 58%,rgba(243,248,255,.14) 100%);
+}
+.login-visual__grid{
+  background-image:
+    linear-gradient(rgba(185,201,248,.16) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(185,201,248,.16) 1px,transparent 1px);
+}
+.login-panel{
+  background:
+    radial-gradient(90% 70% at 100% 0%,rgba(116,87,245,.10) 0%,rgba(243,248,255,0) 62%),
+    linear-gradient(180deg,#f7fbff 0%,#eaf2ff 100%);
+  border-left:1px solid var(--line);
+}
+.login-brand span{color:var(--text);}
+.login-card{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:34px 34px 30px;
+  box-shadow:0 18px 50px rgba(65,103,170,.12);
+}
+.login-card h2{color:var(--text);}
+.login-card .login-lead{color:var(--muted);}
+.field label{color:var(--text-2);}
+.field input{
+  background:#f7f9ff;
+  border:1px solid var(--line-2);
+  color:var(--text);
+  border-radius:12px;
+}
+.field input::placeholder{color:var(--faint);}
+.field input:hover{border-color:var(--line-strong);}
+.field input:focus{
+  border-color:var(--violet);
+  box-shadow:0 0 0 3px rgba(169,154,247,.18);
+}
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:focus{
+  -webkit-text-fill-color:var(--text);
+  -webkit-box-shadow:0 0 0 1000px #f7f9ff inset;
+}
+.toggle-password{color:var(--muted);border-color:var(--line-2);border-radius:10px;}
+.toggle-password:hover{color:var(--accent-ink);border-color:var(--line-strong);}
+.login-submit{
+  background:var(--accent-grad);
+  border:0;
+  color:#fff;
+  border-radius:14px;
+  box-shadow:var(--shadow-btn);
+}
+.login-submit:hover{background:var(--accent-grad);filter:brightness(1.06);border-color:transparent;}
+.login-hint{color:var(--muted);}
+.login-hint--quiet{color:var(--faint);}
+.notice{
+  background:var(--tint-2);
+  border:1px solid var(--line);
+  border-left:3px solid var(--accent);
+  color:var(--text-2);
+  border-radius:10px;
+}
+.notice--error{
+  border-left-color:var(--danger);
+  background:rgba(227,107,112,.08);
+  color:#9b2f36;
+}
+.notice code{background:#f1f5ff;color:var(--accent-ink);}
+.login-admin-cmd{color:var(--faint);}
+.login-admin-cmd code{background:#f1f5ff;color:var(--accent-ink);}
+
+/* ============================================================
+   小屏：白卡不压边
+   ============================================================ */
+@media (max-width:760px){
+  .rail-wrap{padding:16px 14px 12px;border-radius:18px;}
+  .login-card{padding:24px 20px 22px;border-radius:20px;}
+}

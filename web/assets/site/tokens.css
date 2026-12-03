@@ -1,6 +1,6 @@
-/* 石油科普智能体 · 站点设计变量（首页定稿）
-   标题字体：得意黑 Smiley Sans（SIL OFL 1.1，自托管，不依赖外网）
-   正文：系统黑体 */
+/* 石油科普智能体 · 站点设计变量（D 方案 · 云端轻科技蓝紫）
+   标题字体：得意黑 Smiley Sans（SIL OFL 1.1，自托管）
+   正文：系统黑体；S2 起全站共享这一套 token。 */
 @font-face{
   font-family:"Smiley Sans";
   src:url("../fonts/SmileySans-Oblique.ttf") format("truetype");
@@ -10,22 +10,40 @@
 }
 
 :root{
-  /* 暖墨底：比纯蓝黑更像印刷品 */
-  --bg:#0b0f11;
-  --bg-2:#0d1215;
-  --surface:#111719;
-  --line:#242a2d;
-  --line-2:#323a3e;
+  /* 底色：浅蓝白，模型/影像区仍用深色展示窗 */
+  --bg:#f3f8ff;
+  --bg-2:#e8f2ff;
+  --surface:#ffffff;
+  --surface-2:#f7f9ff;
+  --tint:#eeeafe;
+  --tint-2:#e7f0ff;
 
-  /* 文字：暖白，不用冷蓝白 */
-  --text:#e8e1d4;
-  --text-2:#b9b3a6;
-  --muted:#98938a;
-  --faint:#8b867d;
+  --line:#e7ecf4;
+  --line-2:#d8e2f2;
+  --line-strong:#b9c9f8;
 
-  /* 强调：只留一种赭黄，饱和度压下来 */
-  --accent:#d8a24a;
-  --accent-2:#efc684;
+  --text:#171d2a;
+  --text-2:#566579;
+  --muted:#5e748b;
+  --faint:#7b8ca3;
+
+  /* 主交互：蓝紫渐变；纯色兜底满足白字 4.5:1 */
+  --accent:#2367c8;
+  --accent-2:#2367c8;
+  --accent-ink:#2367c8;
+  --accent-grad:linear-gradient(135deg,#7457f5 0%,#4b67d8 52%,#1d72d8 100%);
+  --violet:#a99af7;
+  --cyan:#45bfd8;
+  --selected:#b9c9f8;
+
+  /* 语义色：琥珀保留给石油/警示 */
+  --amber:#e6b458;
+  --ok:#49b68a;
+  --warn:#e6b458;
+  --danger:#e36b70;
+
+  --shadow-card:0 12px 36px rgba(65,103,170,.10);
+  --shadow-btn:0 8px 22px rgba(74,103,222,.22);
 
   /* 字号：12 / 14 / 16 / 20 / 30 / 52 */
   --fs-12:12px;

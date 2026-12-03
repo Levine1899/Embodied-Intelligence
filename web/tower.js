@@ -61,16 +61,23 @@
   canvas.addEventListener('webglcontextrestored', function () { window.location.reload(); });
   if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+  // D 主题：只切换环境背景/地面/灯光，不修改塔体模型与相机
+  var params = new URLSearchParams(location.search);
+  var D_THEME = params.get('theme') === 'd';
+  var HERO = params.get('hero') === '1';
+if (D_THEME) document.documentElement.setAttribute('data-theme', 'd');
+  if (HERO) document.body.classList.add('hero');
+  var sceneBg = D_THEME ? 0xeaf5ff : 0x0b0f11;
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0f11);
-  scene.fog = new THREE.Fog(0x0b0f11, 95, 180);
+  scene.background = new THREE.Color(sceneBg);
+  scene.fog = new THREE.Fog(sceneBg, 95, 180);
   var camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
 
-  scene.add(new THREE.HemisphereLight(0xf2ead9, 0x0b0f11, 0.8));
-  var key = new THREE.DirectionalLight(0xfff3df, 1.35); key.position.set(26, 40, 30); scene.add(key);
-  var rim = new THREE.DirectionalLight(0x9fd3c6, 0.45); rim.position.set(-30, 18, -24); scene.add(rim);
-  var warm = new THREE.PointLight(0xd8a24a, 7, 20, 2); warm.position.set(-7, 7, 0); scene.add(warm);
-  var fill = new THREE.DirectionalLight(0xb6b0a2, 0.75); fill.position.set(-18, 14, -26); scene.add(fill);
+  scene.add(new THREE.HemisphereLight(D_THEME ? 0xffffff : 0xf2ead9, D_THEME ? 0xbcd9ee : 0x0b0f11, D_THEME ? 1.15 : 0.8));
+  var key = new THREE.DirectionalLight(D_THEME ? 0xfff8ee : 0xfff3df, D_THEME ? 1.5 : 1.35); key.position.set(26, 40, 30); scene.add(key);
+  var rim = new THREE.DirectionalLight(D_THEME ? 0x9fd8ff : 0x9fd3c6, D_THEME ? 0.55 : 0.45); rim.position.set(-30, 18, -24); scene.add(rim);
+  var warm = new THREE.PointLight(0xd8a24a, D_THEME ? 3 : 7, 20, 2); warm.position.set(-7, 7, 0); scene.add(warm);
+  var fill = new THREE.DirectionalLight(D_THEME ? 0xcfe3f5 : 0xb6b0a2, D_THEME ? 0.9 : 0.75); fill.position.set(-18, 14, -26); scene.add(fill);
 
   var grid = new THREE.GridHelper(120, 60, 0x4a4437, 0x2a271f);
   grid.position.y = 0.01;
@@ -514,8 +521,25 @@
     addFlow([[2.2, 15.8, 0], [9, 15.8, 0]], 0x9fd3c6, 0.34);
     addFlow([[0, 26, 0], [2.2, 26, 0], [2.2, 27.4, 0], [6.5, 27.4, 0]], 0x9fd3c6, 0.24);
 
-    cam.dist = 80; cam.el = 0.42;
-    flyTo({ target: new THREE.Vector3(0.5, 9.6, 0), az: 0.72, el: 0.26, dist: 33 }, 1400);
+    if (HERO) {
+      // 干净的全景：按模型包围盒取景，完整保留双塔与地台
+      tween = null; // setLevel(0) 的入场动画会覆盖全景机位
+      var box = new THREE.Box3().setFromObject(obj);
+      var size = box.getSize(new THREE.Vector3());
+      var center = box.getCenter(new THREE.Vector3());
+      var half = camera.fov * Math.PI / 360;
+      var aspect = Math.max(0.2, stage.clientWidth / Math.max(1, stage.clientHeight));
+      var fitH = (size.y * 0.5) / Math.tan(half);
+      var fitW = (size.x * 0.5) / (Math.tan(half) * aspect);
+      cam.target.copy(center);
+      cam.az = 0.72;
+      cam.el = 0.18;
+      cam.dist = Math.max(fitH, fitW) * 1.7;
+      applyCamera();
+    } else {
+      cam.dist = 80; cam.el = 0.42;
+      flyTo({ target: new THREE.Vector3(0.5, 9.6, 0), az: 0.72, el: 0.26, dist: 33 }, 1400);
+    }
 
     document.querySelectorAll('#levels button[data-level]').forEach(function (b) {
       b.addEventListener('click', function () { setLevel(Number(b.dataset.level)); });

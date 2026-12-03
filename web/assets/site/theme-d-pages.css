@@ -1,0 +1,123 @@
+/* D 方案 · 全站收口（S4）
+   只覆盖颜色/表面，不改布局；沉浸式 3D 画布仍保留深色。 */
+
+:root{
+  --bg:#f3f8ff;
+  --panel:#ffffff;
+  --line:#e7ecf4;
+  --text:#171d2a;
+  --muted:#5e748b;
+  --dim:#7b8ca3;
+  --amber:#8a5a12;
+  --cyan:#2367c8;
+  --red:#c25560;
+  color-scheme:light;
+}
+
+body, body.is-empty{
+  background:var(--bg) !important;
+  color:var(--text) !important;
+}
+
+header, .site-head, .top{
+  background:rgba(243,248,255,.94) !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+.site-head .brand, .site-head .brand span, .site-nav a, .top .brand, .top .brand span, .nav a{color:var(--text) !important;}
+.site-nav a[aria-current], .nav a[aria-current]{color:var(--cyan) !important;background:#eef3ff !important;}
+
+.new-chat, .askbar input, .chips button, .ans, .demo-card{
+  background:#fff !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+.askbar button{
+  background:var(--cyan) !important;
+  color:#fff !important;
+  border-color:var(--cyan) !important;
+}
+.turn__q{background:#eef3ff !important;border-color:#d8e2f2 !important;color:var(--text) !important;}
+.turn__q b{color:#5b46c9 !important;}
+.composer{background:var(--bg) !important;}
+
+/* 轻量卡片/输入统一 */
+.card, .panel, .dialog, dialog{
+  background:#fff !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+input, textarea, select{
+  background:#fff !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+button{color:inherit;}
+a{color:var(--cyan);}
+
+/* ask.html：hero 标题 / 搜索框 / 建议卡片 */
+.welcome h1{color:var(--text) !important;}
+.welcome p{color:var(--muted) !important;}
+.welcome .strata{opacity:.16 !important;}
+.askbar{
+  background:#fff !important;
+  border-color:var(--line) !important;
+  box-shadow:0 8px 24px rgba(65,103,170,.08) !important;
+}
+.askbar textarea{
+  background:#fff !important;
+  color:var(--text) !important;
+}
+.askbar textarea::placeholder{color:#8a9aad !important;}
+.askbar .composer-mode, .askbar .composer-note{color:var(--muted) !important;}
+.hintbox{color:var(--muted) !important;}
+.suggestion-title, .demo-title, .explore h2{color:var(--text) !important;}
+.field-story{
+  background:#fff !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+.field-story small{color:var(--muted) !important;}
+.field-story span{color:var(--cyan) !important;}
+.demo-card__examples button{
+  background:#f7f9ff !important;
+  border-color:var(--line) !important;
+  color:var(--text) !important;
+}
+.demo-card__examples button:hover{background:#eef3ff !important;border-color:#b9c9f8 !important;}
+.demo-card__custom{color:#8a5a12 !important;border-color:#e3c48d !important;}
+.demo-card p, .demo-card__desc, .demo-card__meta, .field-story p{color:var(--muted) !important;}
+
+/* 写作页：编辑工作区跟随浅色外壳，预览纸张保持白色 */
+.workspace{
+  --panel:#fff;
+  --panel-raised:#f7f9ff;
+  --line:#e7ecf4;
+  --line-2:#d8e2f2;
+  --line-strong:#b9c9f8;
+  --text:#171d2a;
+  --muted:#5e748b;
+  --faint:#7b8ca3;
+  --dim:#566579;
+  background:#fff !important;
+  border-color:var(--line) !important;
+  box-shadow:0 12px 36px rgba(65,103,170,.10) !important;
+}
+.materials{border-right-color:var(--line) !important;}
+.materials-body label, .materials-body legend, .panel-title{color:var(--text) !important;}
+.panel-hint, .field-hint, .meta, .revise-note, .form-note{color:var(--muted) !important;}
+.sheet-stage{background:#fff !important;}
+.out{background:#fff !important;color:#171d2a !important;}
+.out__empty{color:#5e748b !important;}
+.veil{background:rgba(255,255,255,.86) !important;color:#171d2a !important;}
+
+/* 认证异常页：独立整页，保持浅色可读 */
+.login-page{background:#f3f8ff !important;color:#171d2a !important;}
+.login-page .login-card{width:min(560px,calc(100vw - 48px)) !important;max-width:none !important;background:#fff !important;border-color:#e7ecf4 !important;box-shadow:0 12px 36px rgba(65,103,170,.10) !important;padding:40px !important;}
+.ct .ct__title{color:var(--text) !important;}
+.ct .ct__kicker{color:var(--muted) !important;}
+.login-page .login-eyebrow{color:#2367c8 !important;}
+.login-page .login-card h2, .login-page .login-lead{color:#171d2a !important;}
+.login-page .login-hint{color:#5e748b !important;}
+.login-page .login-hint a{color:#2367c8 !important;}
+
