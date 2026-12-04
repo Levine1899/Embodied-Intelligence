@@ -10,9 +10,10 @@
   <link rel="stylesheet" href="assets/site/video-library.css?v=2">
   <link rel="stylesheet" href="assets/site/auth.css?v=5">
 <link rel="stylesheet" href="assets/site/theme-d-pages.css?v=3">
-  <script type="module" src="video-library.js?v=3"></script>
-<link rel="stylesheet" href="assets/site/theme-d-unified.css?v=5"></head>
-<body>
+  <script type="module" src="video-library.js?v=4"></script>
+<link rel="stylesheet" href="assets/site/theme-d-unified.css?v=12">
+<link rel="stylesheet" href="assets/site/video-library-d.css?v=2"></head>
+<body class="videos-page">
   <header class="site-head">
     <a class="brand" href="index.html"><img src="assets/science-logo.png" alt="中国石油"><span>石油科普智能体</span></a>
     <nav class="site-nav" aria-label="主导航">
@@ -25,7 +26,27 @@
   </header>
 
   <main class="video-library">
-    <h1>科普视频</h1>
+    <section class="video-hero" aria-labelledby="video-title">
+      <div class="video-hero__copy">
+        <p class="video-eyebrow">PETROLEUM SCIENCE / VIDEO LIBRARY</p>
+        <h1 id="video-title">科普视频</h1>
+        <p class="video-hero__lead">把地下的故事，讲给你听。从勘探开发到炼油化工，用影像理解石油产业链。</p>
+      </div>
+      <dl class="video-stats" aria-label="视频库概览">
+        <div><dt>收录视频</dt><dd id="stat-total">—</dd></div>
+        <div><dt>主题分类</dt><dd>03</dd></div>
+        <div><dt>持续更新</dt><dd>LIVE</dd></div>
+      </dl>
+    </section>
+
+    <div class="video-list-head">
+      <div>
+        <h2>视频目录</h2>
+        <p>按主题筛选，选一部开始观看。</p>
+      </div>
+      <p class="video-count" id="video-count" aria-live="polite"></p>
+    </div>
+
     <p class="video-notice" role="status" data-auth-loading>正在验证登录状态…</p>
     <p id="catalog-status" class="video-notice" role="status" data-auth-content>正在加载视频目录</p>
     <noscript><p>请启用 JavaScript 后查看科普视频。</p></noscript>
@@ -39,6 +60,10 @@
 <script src="float-chat.js?v=8"></script>
 </body>
 </html>
+
+
+
+
 
 
 

@@ -2,7 +2,7 @@
 :root{--bg:#EAF3FF;--bg-2:#DCEBFF;--surface:#EDF6FF;--surface-2:#E2F0FF;--tint:#D6E8FF;--tint-2:#C9E0FF;--line:#C2D9F2;--line-2:#A9C9EA;--line-strong:#7FAEDF;--text:#10233F;--text-2:#2B4668;--muted:#4A6685;--faint:#6E88A6;--dim:#5C7896;--accent:#2367C8;--accent-2:#2367C8;--accent-ink:#1D5FB8;--accent-grad:#1D4F9C;--violet:#8B7BE8;--cyan:#2E9FC4;--selected:#2367C8;--amber:#8A5A12;--ok:#2F8F6E;--warn:#A66A12;--danger:#B94A4F;--shadow:0 16px 42px rgba(31,67,120,.12);--shadow-sm:0 8px 22px rgba(31,67,120,.08)}
 html,body{background:var(--bg)!important;color:var(--text)!important;color-scheme:light}
 body{background:var(--bg)!important}
-.site-head,header{background:linear-gradient(180deg,#D8E9FF,#CFE3FF)!important;border-color:var(--line)!important;box-shadow:none!important}
+.site-head,header{background:#EAF3FF!important;border-color:var(--line)!important;box-shadow:none!important}
 .site-head a,.site-head nav a,.brand span,.brand small,.auth-user__name{color:var(--text)!important}
 .site-head nav a:hover,.site-head nav a.is-active{color:var(--accent)!important}
 main,section,article,aside,.page,.wrap{background-color:transparent!important}
@@ -16,7 +16,7 @@ a{color:var(--accent)}
 .rail__item:hover{background:var(--tint)!important;color:var(--accent)!important}
 .rail__item.is-active{background:var(--tint-2)!important;color:var(--accent)!important}
 .rail__item.is-active .rail__num{background:#1D4F9C!important;color:#fff!important}
-.stage{background:var(--bg) url('../tower/hero-tower-d.png') center/contain no-repeat!important;border-color:var(--line)!important}
+.stage{background:var(--bg) url('../tower/hero-tower-d.png?v=3') center/contain no-repeat!important;border-color:var(--line)!important}
 .stage::before{display:none!important}
 .stage > img.poster,.stage > video{display:none!important}
 .stage::after{box-shadow:inset 0 0 0 1px var(--line)!important}
@@ -143,3 +143,111 @@ html body .workspace .genres button:disabled,
 html body .workspace .genres button[disabled]{
   background:#F4F8FD!important;color:#7B8CA3!important;border-color:#D8E2F2!important;
 }
+
+/* sandbox chapter tree + source rail (final) */
+.ct, .ct *{color:#171d2a!important}
+.ct{background:#EDF6FF!important;border-color:#C2D9F2!important}
+.ct [class*="__body"], .ct [class*="__inner"], .ct [class*="__panel"], .ct [class*="__list"], .ct [class*="__scroll"]{background:#EDF6FF!important}
+.ct [class*="__item"], .ct [class*="__chapter"], .ct [class*="__entry"]{background:transparent!important;color:#2B4668!important;border-color:#C2D9F2!important}
+.ct [class*="is-active"], .ct .active{background:#DCEBFF!important}
+.ct h2,.ct h3,.ct p,.ct span,.ct small,.ct strong,.ct a,.ct button{color:inherit!important}
+.rail, .rail-btn, .rail-panel, .source, .source *{background:#EDF6FF!important;color:#171d2a!important;border-color:#C2D9F2!important}
+.rail-btn{color:#1D4F9C!important}
+
+/* ---- Final edge treatment: no layout changes (v10) ---- */
+/* Header: same color as page, no divider or shadow */
+html body header.site-head,
+html body .site-head,
+html body header{
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Stage: keep the 36/92/24 inset; remove outer card edge, feather the image boundary */
+html body .stage{
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 28px 12px var(--bg) !important;
+  background-size: cover !important;
+  background-position: center 46% !important;
+}
+html body .stage::after{
+  box-shadow: none !important;
+  border: 0 !important;
+  display: none !important;
+}
+
+/* Rail: keep position/size; frosted surface instead of outlined card */
+html body .rail{
+  background: rgba(234,243,255,.68) !important;
+  border: 0 !important;
+  border-radius: 22px !important;
+  box-shadow: 0 18px 40px -32px rgba(16,35,63,.28) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.05);
+  backdrop-filter: blur(12px) saturate(1.05);
+}
+html body .rail__item + .rail__item{
+  border-top-color: rgba(16,35,63,.08) !important;
+}
+html body .rail__item.is-active .rail__num{
+  color: rgba(255,255,255,.92) !important;
+}
+
+/* Mobile: preserve the whole tower instead of cropping it */
+@media (max-width: 900px){
+  html body .stage{
+    background-size: contain !important;
+    background-position: center center !important;
+  }
+}
+
+/* v11: menu colors only — numbers inherit text color; active/hover use the login gradient */
+html body .rail__num,
+html body .rail__item.is-active .rail__num{
+  color: var(--text) !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html body .rail__item{
+  border-color: transparent !important;
+}
+html body .rail__item:hover,
+html body .rail__item.is-active{
+  background: linear-gradient(135deg,#7457f5 0%,#4b67d8 52%,#1d72d8 100%) !important;
+  color: #fff !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 20px -14px rgba(75,103,216,.55) !important;
+}
+html body .rail__item:hover .rail__label,
+html body .rail__item:hover .rail__num,
+html body .rail__item:hover .rail__sub,
+html body .rail__item.is-active .rail__label,
+html body .rail__item.is-active .rail__num,
+html body .rail__item.is-active .rail__sub{
+  color: #fff !important;
+}
+html body .rail__item.is-active::before{
+  display: none !important;
+}
+html body .login-submit{
+  background: linear-gradient(135deg,#7457f5 0%,#4b67d8 52%,#1d72d8 100%) !important;
+  border-color: transparent !important;
+  color: #fff !important;
+}
+html body .login-submit:hover{
+  background: linear-gradient(135deg,#7457f5 0%,#4b67d8 52%,#1d72d8 100%) !important;
+  filter: brightness(1.06);
+}
+
+/* v12: left rail gradient matches the reference (vertical), square-edge selection */
+html body .rail__item:hover,
+html body .rail__item.is-active{
+  background: linear-gradient(118deg,#3f35c8 0%,#4d43db 48%,#6f5ef3 100%) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 10px 24px -18px rgba(63,53,200,.55) !important;
+}
+html body .rail__item.is-active .rail__num{
+  color: rgba(255,255,255,.72) !important;
+}
+
+

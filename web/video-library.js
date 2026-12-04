@@ -13,12 +13,44 @@ function categoryLink(name, count, category, active) {
   return link;
 }
 
+function categoryGlyph(category) {
+  if (category === '勘探开发') return '探';
+  if (category === '炼油化工') return '炼';
+  if (category === '工程技术') return '工';
+  return '油';
+}
+
+function videoPoster(video) {
+  const poster = document.createElement('span');
+  poster.className = 'video-poster';
+  poster.dataset.category = video.category || '';
+  poster.setAttribute('aria-hidden', 'true');
+
+  const badge = document.createElement('span');
+  badge.className = 'poster-badge';
+  badge.textContent = video.category || '科普视频';
+
+  const glyph = document.createElement('span');
+  glyph.className = 'poster-glyph';
+  glyph.textContent = categoryGlyph(video.category);
+
+  const play = document.createElement('span');
+  play.className = 'poster-play';
+  play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+
+  poster.append(badge, glyph, play);
+  return poster;
+}
+
 function videoCard(video, listing) {
   const item = document.createElement('li');
   const link = document.createElement('a');
   link.className = 'video-card';
   link.href = watchUrl(video.id, listing);
   link.setAttribute('aria-label', video.title);
+
+  const cover = createVideoCover(video);
+  cover.prepend(videoPoster(video));
 
   const caption = document.createElement('div');
   caption.className = 'video-card-caption';
@@ -30,7 +62,7 @@ function videoCard(video, listing) {
     category.textContent = video.category;
     caption.append(category);
   }
-  link.append(createVideoCover(video), caption);
+  link.append(cover, caption);
   item.append(link);
   return item;
 }
@@ -66,6 +98,10 @@ async function renderLibrary() {
 
   const listing = readListing(groups, new URLSearchParams(location.search));
   const total = groups.reduce((count, group) => count + group.videos.length, 0);
+  const totalNode = document.getElementById('stat-total');
+  if (totalNode) totalNode.textContent = String(total).padStart(2, '0');
+  const countNode = document.getElementById('video-count');
+  if (countNode) countNode.textContent = `${total} 部 · ${groups.length} 个分类`;
   categories.append(categoryLink('全部视频', total, '', !listing.category));
   for (const group of groups) {
     categories.append(categoryLink(group.name, group.videos.length, group.name, group.name === listing.category));

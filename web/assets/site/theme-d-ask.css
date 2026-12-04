@@ -1,0 +1,191 @@
+/* ask.html · 浅色主题的边框收敛
+ * 必须在 theme-d-unified.css 之后加载，才能覆盖其 !important 规则。
+ * 只处理边界、阴影与过渡，不改布局、字号和间距。
+ */
+
+html body .composer{
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+
+html body .askbar{
+  background:#fff !important;
+  border:0 !important;
+  border-radius:14px !important;
+  box-shadow:none !important;
+  transition:box-shadow .2s ease, background-color .2s ease !important;
+}
+
+html body .askbar:focus-within{
+  box-shadow:0 2px 8px rgba(16,35,63,.06), 0 12px 32px -24px rgba(16,35,63,.36) !important;
+}
+
+html body .askbar textarea{
+  background:transparent !important;
+}
+
+html body .demo-card{
+  background:#fff !important;
+  border:1px solid rgba(16,35,63,.075) !important;
+  box-shadow:0 1px 2px rgba(16,35,63,.02) !important;
+  transition:border-color .22s ease, box-shadow .22s ease, background-color .22s ease !important;
+}
+
+html body .demo-card:hover{
+  border-color:rgba(16,35,63,.14) !important;
+  box-shadow:0 8px 22px -18px rgba(16,35,63,.24) !important;
+}
+
+html body .demo-card__examples button{
+  background:#fff !important;
+  border:1px solid rgba(16,35,63,.06) !important;
+  transition:background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease !important;
+}
+
+html body .demo-card__examples button:hover{
+  border-color:rgba(16,35,63,.14) !important;
+  box-shadow:0 4px 12px -12px rgba(16,35,63,.22) !important;
+}
+
+/* 空态右上角品牌标识：与页头 logo 同层可见，不再被淡化 */
+html body .welcome{
+  position:relative;
+  z-index:20;
+}
+
+html body .welcome .strata{
+  position:absolute !important;
+  right:40px !important;
+  top:0 !important;
+  width:148px !important;
+  height:148px !important;
+  opacity:1 !important;
+  filter:none !important;
+  mix-blend-mode:normal !important;
+  object-fit:contain !important;
+  z-index:30 !important;
+  pointer-events:none;
+}
+
+@media (max-width:720px){
+  html body .welcome .strata{
+    right:0 !important;
+    top:0 !important;
+    width:96px !important;
+    height:96px !important;
+  }
+}
+
+/* 回答正文：沿用浅色主题的可读色，不再继承旧暗色变量 */
+html body .ans__t{
+  color:#2b3b4d !important;
+}
+
+html body .ans__t h1,
+html body .ans__t h2,
+html body .ans__t h3,
+html body .ans__t h4,
+html body .ans__t strong{
+  color:#14243a !important;
+}
+
+html body .ans__t a{
+  color:#1b5fae !important;
+}
+
+html body .ans__t li::marker{
+  color:#64748b !important;
+}
+
+html body .ans__t blockquote{
+  border-inline-start-color:#c9d8ea !important;
+  color:#334a63 !important;
+}
+
+html body .ans__t :not(pre)>code{
+  background:#eef4fb !important;
+  color:#17324f !important;
+}
+
+html body .ans__t pre{
+  background:#0f1c2b !important;
+  border-color:#20364c !important;
+  color:#e8f1fb !important;
+}
+
+html body .ans__t th,
+html body .ans__t td{
+  border-bottom-color:#dbe6f4 !important;
+}
+
+/* 空态：旧暗色主题的浅灰字在浅底上对比度不足，统一为墨蓝层级 */
+html body.is-empty .chips button{
+  color:#24364c !important;
+  background:#fff !important;
+  border-color:rgba(16,35,63,.1) !important;
+}
+
+html body.is-empty .chips button:hover{
+  color:#14243a !important;
+  background:#f7faff !important;
+  border-color:rgba(16,35,63,.18) !important;
+}
+
+html body.is-empty .chips .shortcut-label{
+  color:#52657a !important;
+}
+
+html body.is-empty .chips .shortcut-question{
+  color:#24364c !important;
+}
+
+html body.is-empty .chips button::after,
+html body .demo-card__examples button::after{
+  color:#52657a !important;
+}
+
+html body.is-empty .chips svg{
+  stroke:#8a5a12 !important;
+}
+
+html body.is-empty .suggestion-title,
+html body.is-empty .demo-title{
+  color:#52657a !important;
+}
+
+html body.is-empty .hintbox{
+  color:#52657a !important;
+}
+
+html body .demo-card{
+  color:#24364c !important;
+}
+
+html body .demo-card__title{
+  color:#14243a !important;
+}
+
+html body .demo-card__title-wrap svg{
+  stroke:#8a5a12 !important;
+}
+
+html body .demo-card__desc{
+  color:#4b5f76 !important;
+}
+
+html body .demo-card__custom{
+  color:#8a5a12 !important;
+  border-color:#d8b06a !important;
+}
+
+html body .ans__t hr{
+  border-top-color:#dbe6f4 !important;
+}
+
+@media (prefers-reduced-motion:reduce){
+  html body .askbar,
+  html body .demo-card,
+  html body .demo-card__examples button{transition:none !important;}
+}
+
